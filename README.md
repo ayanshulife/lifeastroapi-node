@@ -594,6 +594,15 @@ restricted network egress to avoid requests to internal hosts (SSRF).
 
 ## React Native and Expo
 
+**A working starter** (Expo app + the small backend that holds the key) is in
+[`examples/react-native-expo`](examples/react-native-expo).
+
+| Part | Node.js (server) | React Native / Expo | Browser |
+|---|---|---|---|
+| `lifeastroapi` client (all methods, `lang`, retries, errors, `onResponse`) | yes | yes, but call it from your backend so the key stays secret | yes, same caveat |
+| `lifeastroapi/pdf-html` (report HTML, `A4_PRINT_OPTIONS`) | yes | yes; print with `expo-print` | yes; print with the browser |
+| `lifeastroapi/pdf` (Puppeteer PDFs, Brihad table of contents and bookmarks) | yes | no | no |
+
 The SDK runs in React Native as it does in Node: the client uses the platform `fetch`,
 and `lifeastroapi/pdf-html` builds the report HTML with no Puppeteer and no Node code.
 The device's own print engine turns that HTML into a PDF, so the report is rendered on

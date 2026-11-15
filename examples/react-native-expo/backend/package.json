@@ -1,0 +1,12 @@
+{
+  "name": "lifeastroapi-example-expo-backend",
+  "private": true,
+  "type": "module",
+  "description": "The small backend the Expo app talks to. It holds the LifeAstroAPI key; the app never sees it.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "lifeastroapi": "^0.10.0"
+  }
+}

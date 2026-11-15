@@ -1,0 +1,33 @@
+# Runs on every push and pull request: type check, the full test suite and the build on each
+# supported Node.js version. The tests include test/pdf-html.test.ts, which fails if anything
+# Node-only (node: modules, dynamic imports, Puppeteer) becomes reachable from
+# `lifeastroapi/pdf-html`, so React Native / Expo and browser compatibility is checked here too.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Package contents include every entry point
+        run: |
+          npm pack --dry-run 2>&1 | tee pack.txt
+          for f in dist/index.js dist/index.cjs dist/pdf/index.js dist/pdf-html.js dist/pdf-html.cjs dist/pdf-html.d.ts; do
+            grep -q "$f" pack.txt || { echo "missing $f in the package"; exit 1; }
+          done

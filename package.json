@@ -24,7 +24,13 @@
     "ekadashi",
     "muhurat",
     "kundli-matching",
-    "mcp"
+    "mcp",
+    "react-native",
+    "expo",
+    "ios",
+    "android",
+    "typescript",
+    "nodejs"
   ],
   "license": "MIT",
   "author": "Ayanshu Life <support@lifeastroapi.com>",

@@ -2,6 +2,8 @@
 
 ## 0.10.0 — 2026-11-15
 
+- npm keywords now include `react-native`, `expo`, `ios`, `android`, `typescript`, `astrology-api`, `vedic-astrology` and `panchang-api`.
+- New `examples/react-native-expo`: an Expo app (panchang in the chosen language, a kundli PDF printed on the phone) with the small backend that keeps the API key off the device. README gains a Node / React Native / browser compatibility table.
 - New `onResponse` hook, as a client option and per call: receives the request id, `creditsRemaining`, the rate limit (`limit`, `remaining`, `resetAt`), the cache result and the answer's language for every call, success or error. Exported types `ResponseInfo` and `ResponseHook`. See "Credits, rate limit and request id" in the README.
 - The API (deployed separately) now sends the real balance in `X-Credits-Remaining` on a failed call (it showed the balance with the failed call's cost still held), and no longer sends a misleading `0` on free-tier accounts.
 
