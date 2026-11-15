@@ -5,7 +5,7 @@
  */
 export { LifeAstro, VERSION } from "./client.js";
 export type { LifeAstroOptions, ClientCore } from "./client.js";
-export type { RequestOptions, FetchLike } from "./http.js";
+export type { RequestOptions, FetchLike, ResponseInfo, ResponseHook } from "./http.js";
 
 export {
   LifeAstroError,

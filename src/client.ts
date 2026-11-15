@@ -8,12 +8,14 @@ import {
   type FetchLike,
   type RequestOptions,
   type ResolvedConfig,
+  type ResponseHook,
+  type ResponseInfo,
 } from "./http.js";
 import type { QueryParams } from "./types.js";
 import { Resources } from "./resources/index.js";
 
 /** SDK version, surfaced in the User-Agent header. */
-export const VERSION = "0.9.1";
+export const VERSION = "0.10.0";
 
 const DEFAULT_BASE_URL = "https://api.lifeastroapi.com";
 
@@ -33,6 +35,11 @@ export interface LifeAstroOptions {
   fetch?: FetchLike;
   /** Extra headers sent on every request. */
   defaultHeaders?: Record<string, string>;
+  /**
+   * Called with the {@link ResponseInfo} of every call: request id, credits left, rate limit,
+   * cache and language. Use it to log usage or warn when credits run low.
+   */
+  onResponse?: ResponseHook;
 }
 
 /** The minimal surface a resource namespace needs from the client. @internal */
@@ -67,6 +74,7 @@ function resolveConfig(options: LifeAstroOptions | string): ResolvedConfig {
     fetch: fetchImpl,
     userAgent: `lifeastroapi-node/${VERSION}`,
     defaultHeaders: opts.defaultHeaders ?? {},
+    onResponse: opts.onResponse,
   };
 }
 

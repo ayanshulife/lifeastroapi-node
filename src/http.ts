@@ -18,6 +18,70 @@ export type FetchLike = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+/**
+ * What the API reported about one call besides its body: the request id, your credit balance
+ * after the call, your plan's per-minute rate limit and whether the answer came from the API's
+ * cache. Passed to `onResponse` (client option or per call) for every final HTTP response,
+ * success or error; not for network failures or for attempts that were retried.
+ */
+export interface ResponseInfo {
+  /** HTTP status of the response. */
+  status: number;
+  /** Request path, e.g. `/v1/panchang/basic`. */
+  path: string;
+  /** `X-Request-ID`. Quote it to support. */
+  requestId?: string;
+  /** `X-Credits-Remaining`: the balance after this call (unchanged after a failed call). Absent on free-tier accounts, whose allowance is not a balance, and on calls that cost nothing. */
+  creditsRemaining?: number;
+  /** `X-RateLimit-*`: requests per minute for your plan, how many are left, and when the window resets. */
+  rateLimit?: { limit: number; remaining: number; resetAt: Date };
+  /** `X-Cache`, e.g. `HIT` when the API answered from its cache (the call is billed the same). */
+  cache?: string;
+  /** `Content-Language`: the language the answer is in. */
+  language?: string;
+}
+
+/** Receives the {@link ResponseInfo} of each call. Errors thrown inside it are ignored. */
+export type ResponseHook = (info: ResponseInfo) => void;
+
+/** Read the {@link ResponseInfo} of a response. @internal */
+export function responseInfo(res: Response, path: string): ResponseInfo {
+  const h = res.headers;
+  const num = (name: string): number | undefined => {
+    const v = h.get(name);
+    if (v === null || v.trim() === "") return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
+  const info: ResponseInfo = { status: res.status, path };
+  const rid = h.get("x-request-id");
+  if (rid) info.requestId = rid;
+  const credits = num("x-credits-remaining");
+  if (credits !== undefined) info.creditsRemaining = credits;
+  const limit = num("x-ratelimit-limit");
+  const remaining = num("x-ratelimit-remaining");
+  const reset = num("x-ratelimit-reset");
+  if (limit !== undefined && remaining !== undefined && reset !== undefined) {
+    info.rateLimit = { limit, remaining, resetAt: new Date(reset * 1000) };
+  }
+  const cache = h.get("x-cache");
+  if (cache) info.cache = cache;
+  const lang = h.get("content-language");
+  if (lang) info.language = lang;
+  return info;
+}
+
+function emit(hooks: Array<ResponseHook | undefined>, info: ResponseInfo): void {
+  for (const hook of hooks) {
+    if (!hook) continue;
+    try {
+      hook(info);
+    } catch {
+      // A logging hook must never break the call.
+    }
+  }
+}
+
 export interface ResolvedConfig {
   apiKey: string;
   baseUrl: string;
@@ -26,6 +90,7 @@ export interface ResolvedConfig {
   fetch: FetchLike;
   userAgent: string;
   defaultHeaders: Record<string, string>;
+  onResponse?: ResponseHook;
 }
 
 export interface RequestOptions {
@@ -35,6 +100,8 @@ export interface RequestOptions {
   timeoutMs?: number;
   /** Return the response body exactly as received, without unwrapping a `{ data, meta }` envelope if one is present. */
   raw?: boolean;
+  /** Called with this call's {@link ResponseInfo} (after the client-level `onResponse`). */
+  onResponse?: ResponseHook;
 }
 
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
@@ -175,6 +242,7 @@ export async function performRequest<T>(
     }
 
     if (res.ok) {
+      emit([config.onResponse, opts.onResponse], responseInfo(res, path));
       if (opts.raw) return body as T;
       const envelope = body as ResponseEnvelope<T> | undefined;
       // The API returns bare JSON today. A { data, meta } envelope is unwrapped
@@ -191,6 +259,7 @@ export async function performRequest<T>(
       await sleep(backoffMs(attempt, retryAfter), opts.signal);
       continue;
     }
+    emit([config.onResponse, opts.onResponse], responseInfo(res, path));
     throw lastError;
   }
 

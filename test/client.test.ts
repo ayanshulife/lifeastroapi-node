@@ -10,8 +10,10 @@ import {
   BadRequestError,
   ServerError,
   LifeAstroConnectionError,
+  LifeAstroError,
   type FetchLike,
   type Locale,
+  type ResponseInfo,
 } from "../src/index.js";
 import { todayIn } from "../src/params.js";
 
@@ -851,5 +853,62 @@ describe("optional calculation settings the API reads", () => {
     expect(q.get("ayanamsa")).toBe("krishnamurti");
     q = await query((c) => c.muhurta.bestTime({ lat: 19.076, lon: 72.8777, tz: "Asia/Kolkata", startDate: "2027-01-15", endDate: "2027-01-31", ayanamsa: "raman" }));
     expect(q.get("ayanamsa")).toBe("raman");
+  });
+});
+
+describe("onResponse (credits, rate limit, request id)", () => {
+  const HEADERS = {
+    "x-request-id": "52a520f261d3db37",
+    "x-credits-remaining": "64043",
+    "x-ratelimit-limit": "250",
+    "x-ratelimit-remaining": "249",
+    "x-ratelimit-reset": "1794718800",
+    "x-cache": "HIT",
+    "content-language": "gu",
+  };
+
+  it("reports every header on a success, client-level and per call", async () => {
+    const { fetch } = mockFetch(() => ({ body: { ok: 1 }, headers: HEADERS }));
+    const seen: ResponseInfo[] = [];
+    const perCall: ResponseInfo[] = [];
+    const client = makeClient(fetch, { onResponse: (i: ResponseInfo) => seen.push(i) });
+    await client.panchang.basic({ lat: 1, lon: 2, tz: "UTC", lang: "gu" }, { onResponse: (i) => perCall.push(i) });
+    expect(seen).toHaveLength(1);
+    expect(perCall).toEqual(seen);
+    expect(seen[0]).toEqual({
+      status: 200,
+      path: "/v1/panchang/basic",
+      requestId: "52a520f261d3db37",
+      creditsRemaining: 64043,
+      rateLimit: { limit: 250, remaining: 249, resetAt: new Date(1794718800 * 1000) },
+      cache: "HIT",
+      language: "gu",
+    });
+  });
+
+  it("leaves out headers the API did not send (free calls have no credits header)", async () => {
+    const { fetch } = mockFetch(() => ({ body: { ok: 1 }, headers: { "x-request-id": "abc" } }));
+    let info: ResponseInfo | undefined;
+    await makeClient(fetch, { onResponse: (i: ResponseInfo) => (info = i) }).meta.version();
+    expect(info).toEqual({ status: 200, path: "/v1/meta/version", requestId: "abc" });
+  });
+
+  it("reports the final error response once, not the retried attempts", async () => {
+    let n = 0;
+    const { fetch } = mockFetch(() => {
+      n++;
+      return { status: 503, body: { error: { code: "billing_unavailable", message: "x" } }, headers: { "x-request-id": `r${n}`, "retry-after": "0" } };
+    });
+    const seen: ResponseInfo[] = [];
+    const client = makeClient(fetch, { maxRetries: 2, onResponse: (i: ResponseInfo) => seen.push(i) });
+    await expect(client.meta.version()).rejects.toBeInstanceOf(LifeAstroError);
+    expect(n).toBe(3);
+    expect(seen.map((i) => [i.status, i.requestId])).toEqual([[503, "r3"]]);
+  });
+
+  it("a throwing hook never breaks the call", async () => {
+    const { fetch } = mockFetch(() => ({ body: { v: 7 }, headers: HEADERS }));
+    const client = makeClient(fetch, { onResponse: () => { throw new Error("logger down"); } });
+    await expect(client.meta.version()).resolves.toEqual({ v: 7 });
   });
 });

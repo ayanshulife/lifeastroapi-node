@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0 — 2026-11-15
+
+- New `onResponse` hook, as a client option and per call: receives the request id, `creditsRemaining`, the rate limit (`limit`, `remaining`, `resetAt`), the cache result and the answer's language for every call, success or error. Exported types `ResponseInfo` and `ResponseHook`. See "Credits, rate limit and request id" in the README.
+- The API (deployed separately) now sends the real balance in `X-Credits-Remaining` on a failed call (it showed the balance with the failed call's cost still held), and no longer sends a misleading `0` on free-tier accounts.
+
 ## 0.9.1 — 2026-11-14
 
 - **React Native and Expo.** New entry `lifeastroapi/pdf-html`: the ten `render*Html` report renderers and the branding helpers, with no Puppeteer and no Node code, for React Native (Metro), Expo, browsers and edge runtimes. Print the HTML on the device with `expo-print` to get the PDF; the new `A4_PRINT_OPTIONS` (A4 and the reports' page margins, in points) is the page geometry to pass with it, because the iOS print engine ignores the CSS `@page` rule. `lifeastroapi/pdf` exports the same functions as before, plus `A4_PRINT_OPTIONS`.

@@ -298,6 +298,38 @@ const controller = new AbortController();
 await client.chart.planets(birth, { signal: controller.signal, timeoutMs: 5000 });
 ```
 
+## Credits, rate limit and request id
+
+Every response carries your credit balance, your plan's rate limit and a request id in its
+headers. `onResponse` hands them to you, for every call (client option) or for one call:
+
+```ts
+const client = new LifeAstro({
+  onResponse: (info) => {
+    if (info.creditsRemaining !== undefined && info.creditsRemaining < 5_000) {
+      console.warn(`LifeAstroAPI credits low: ${info.creditsRemaining}`);
+    }
+  },
+});
+
+await client.panchang.basic({ lat: 19.076, lon: 72.8777, tz: "Asia/Kolkata" }, {
+  onResponse: (info) => console.log(info.requestId, info.rateLimit?.remaining),
+});
+```
+
+| Field | From header | Meaning |
+|---|---|---|
+| `status` | | HTTP status |
+| `path` | | Endpoint path, e.g. `/v1/panchang/basic` |
+| `requestId` | `X-Request-ID` | Quote it to support |
+| `creditsRemaining` | `X-Credits-Remaining` | Balance after the call; unchanged after a failed call (failed calls are free). Absent on the free tier, whose allowance is daily/monthly rather than a balance |
+| `rateLimit` | `X-RateLimit-*` | `{ limit, remaining, resetAt }` per minute for your plan |
+| `cache` | `X-Cache` | `HIT` when the API answered from its cache (billed the same) |
+| `language` | `Content-Language` | Language of the answer |
+
+The hook runs once per call with the final response, success or error (not for retried attempts
+or network failures). An exception thrown inside it is ignored, so logging can never break a call.
+
 ## Branded PDF reports
 
 The `lifeastroapi/pdf` subpath turns the JSON from `client.reports.*` into
