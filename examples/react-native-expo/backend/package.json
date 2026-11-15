@@ -7,6 +7,6 @@
     "start": "node server.mjs"
   },
   "dependencies": {
-    "lifeastroapi": "^0.10.0"
+    "lifeastroapi": "^0.12.0"
   }
 }

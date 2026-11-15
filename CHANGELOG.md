@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.10.0 — 2026-11-15
+## 0.12.0 — 2026-11-15
+
+First npm release after 0.9.1 (0.10.0 and 0.11.0 were never published to npm; the GitHub tag is v0.12.0). Contains:
 
 - npm keywords now include `react-native`, `expo`, `ios`, `android`, `typescript`, `astrology-api`, `vedic-astrology` and `panchang-api`.
 - New `examples/react-native-expo`: an Expo app (panchang in the chosen language, a kundli PDF printed on the phone) with the small backend that keeps the API key off the device. README gains a Node / React Native / browser compatibility table.
