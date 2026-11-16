@@ -5,7 +5,7 @@ Official **Node.js / TypeScript SDK** for [LifeAstroAPI](https://lifeastroapi.co
 kundli, muhurat and Western charts, with location-aware calculations and pay-per-call billing.
 Free tier: 1,500 credits a month, no card — [get a key](https://lifeastroapi.com/signup/).
 
-- ✅ **All 321 endpoints**, fully typed, across 23 namespaces — panchang, charts, dashas,
+- ✅ **All 322 endpoints**, fully typed, across 23 namespaces — panchang, charts, dashas,
   matchmaking, transits, horoscopes, numerology, tarot, muhurta, reports, narratives,
   and a complete Western (tropical) module.
 - ✅ **Zero runtime dependencies** — uses the platform `fetch` (Node 18+, Bun, Deno,
@@ -206,7 +206,7 @@ const chart = await client.chart.planets({
 | Namespace | What it covers |
 |-----------|----------------|
 | `panchang` | tithi, nakshatra, yoga, karana, vara, sunrise/sunset, rahu-kaal, choghadiya, hora, muhurtas, monthly calendar, composite `basic`/`advanced` |
-| `chart` | planets, ascendant, houses, divisional (D1–D60), dignity, aspects, shadbala, ashtakvarga, avakhada, KP, astro-details; data bundles `kundliFacts`, `yogas`, `doshas`, birth-time `sensitivity` |
+| `chart` | planets, ascendant, houses, divisional (D1–D60), dignity, aspects, shadbala, ashtakvarga, avakhada, KP (sub lords, ruling planets, significators, 4-step chain), astro-details; data bundles `kundliFacts`, `yogas`, `doshas`, birth-time `sensitivity` |
 | `dasha` | full + current Vimshottari (5-level drill-down) and Yogini |
 | `milan` | Ashtakoota (total / full / per-koota), mangal/nadi/shani dosha, navamsa & dasha compatibility (`dashaSync` with an aligned MD/AD `timeline` and `marriageWindows`), chart `overlay`, one-call `summary` |
 | `transit` | positions, sade-sati, ashtakavarga, tarabala, vedha, double-transit, small-panoti; dated `sadeSatiWindows` and per-planet sign `windows` |
@@ -214,7 +214,7 @@ const chart = await client.chart.planets({
 | `numerology` | driver, conductor, soul, personality, destiny, full, advanced, challenges, personalPeriods |
 | `muhurta` | vivah, naamkaran, griha-pravesh, vyapar, yatra, best-time, … |
 | `varshaphal` | annual chart, lord, muntha, mudda-dasha, harsha-bala, tajika yogas |
-| `prashna` | horary answer, chart, arudha, significators |
+| `prashna` | horary answer, chart, arudha, significators, KP horary (1–249) |
 | `eclipses` | solar / lunar / all (date range, optional visibility) |
 | `calendar` | Hindu month, ritu, samvatsara, adhik-maas |
 | `festivals` | full Hindu festival calendar by month / on a date — location-aware, `lang`, `monthSystem` (amanta/purnimanta); `panchang.monthly({ include: "sheet" })` returns a complete printable calendar page |

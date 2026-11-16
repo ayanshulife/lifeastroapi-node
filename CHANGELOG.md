@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 — 2026-11-15
+
+- New `prashna.kpHorary({ number, lat, lon, tz, date, time })`: the KP horary chart for a number from 1 to 249, cast for the moment and place of judgement. Returns the horary ascendant (the first degree of that number's part), the 12 Placidus cusps with star, sub and sub-sub lords and significators, the planets with KP lords and houses, planet significators, the KP 4-step chain and the ruling planets. Uses the Krishnamurti ayanamsa unless `ayanamsa` is sent. 30 credits.
+- `chart.kpSublord` now also returns the KP ruling planets (`ruling_planets`), and `chart.kpHouseSignificator` returns each cusp's significator planets, the houses every planet signifies and the 4-step chain (new fields from the API; nothing removed).
+- `chart.kpSublord`'s `planet` and `chart.kpHouseSignificator`'s `cusp` are now optional. The API never read them: it always returns every planet and all 12 cusps. Code that passes them keeps working.
+
 ## 0.12.0 — 2026-11-15
 
 First npm release after 0.9.1 (0.10.0 and 0.11.0 were never published to npm; the GitHub tag is v0.12.0). Contains:

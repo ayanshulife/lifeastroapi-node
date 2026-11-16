@@ -84,13 +84,13 @@ export class Chart {
     return this._c.request<T>("/v1/chart/houses", q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
-  /** Get KP (Krishnamurti Paddhati) house significators for a given cusp — lists planets that significate the house through occupancy, lordship, and sub-lord chain. */
-  kpHouseSignificator<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { cusp: number; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+  /** KP house significators for all 12 Placidus cusps (20 credits): each cusp's star, sub and sub-sub lords and its significator planets (four KP levels), the houses every planet signifies, and the KP 4-step chain. Pass ayanamsa krishnamurti for KP work. `cusp` is accepted for compatibility and ignored: all 12 cusps are returned. */
+  kpHouseSignificator<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { cusp?: number; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/chart/kp-house-significator", q.applyExtras(q.qBirth(input), input, [["cusp", "cusp"], ["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
-  /** Get the KP sublord of a planet — the sub-lord of the nakshatra sub-division the planet occupies (KP star lord → sub lord → sub-sub lord chain). */
-  kpSublord<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { planet: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+  /** KP star, sub and sub-sub lords of every planet (10 credits), and the KP ruling planets for the moment and place (day lord, and the star, sign and sub lords of the ascendant and the Moon); send the moment of judgement for horary or timing. Pass ayanamsa krishnamurti for KP work. `planet` is accepted for compatibility and ignored: all planets are returned. */
+  kpSublord<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { planet?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/chart/kp-sublord", q.applyExtras(q.qBirth(input), input, [["planet", "planet"], ["lang", "lang"], ["lang", "locale"]]), opts);
   }
 

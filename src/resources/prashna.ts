@@ -24,6 +24,11 @@ export class Prashna {
     return this._c.request<T>("/v1/prashna/chart", q.applyExtras(q.qMoment(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
+  /** KP horary chart for a number from 1 to 249 (30 credits), cast for the moment and place of judgement: the horary ascendant (the first degree of that number's sign/star/sub part), the 12 Placidus cusps with star, sub and sub-sub lords and significators, planets with KP lords and houses, planet significators, the 4-step chain and the ruling planets of the moment. Uses the Krishnamurti ayanamsa unless ayanamsa is sent. */
+  kpHorary<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { number: number; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/prashna/kp-horary", q.applyExtras(q.qMoment(input), input, [["number", "number"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
   /** Get the lagna lord analysis for a Prashna chart — where the lagna lord is placed, its strength, and what it indicates about the querent's situation and chances of success. */
   lagnaLord<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/prashna/lagna-lord", q.applyExtras(q.qMoment(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
