@@ -30,7 +30,12 @@ export interface OutlineItem {
   level: number;
 }
 
-const DEC = new TextDecoder("latin1");
+/** Bytes to a binary string, one char per byte (TextDecoder's "latin1" is windows-1252, which is not). */
+function binaryString(bytes: Uint8Array): string {
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += 0x8000) parts.push(String.fromCharCode(...bytes.subarray(i, i + 0x8000)));
+  return parts.join("");
+}
 
 /**
  * Encode a string as raw bytes, one byte per char code (latin1 / binary).
@@ -78,6 +83,9 @@ function pdfText(s: string): string {
   let out = "(";
   for (const b of bytes) {
     if (b === 0x28 || b === 0x29 || b === 0x5c) out += "\\" + String.fromCharCode(b);
+    // A reader turns a bare CR in a literal string into LF, so every U+0Dxx (Malayalam) title read as Gurmukhi.
+    else if (b === 0x0d) out += "\\r";
+    else if (b === 0x0a) out += "\\n";
     else out += String.fromCharCode(b);
   }
   return out + ")";
@@ -95,7 +103,7 @@ function parsePdf(pdf: Uint8Array): {
   pageObjs: number[];
   prevStartXref: number;
 } {
-  const text = DEC.decode(pdf);
+  const text = binaryString(pdf);
 
   // Highest object number = scan all "N 0 obj" definitions.
   let maxObj = 0;
@@ -140,6 +148,30 @@ function parsePdf(pdf: Uint8Array): {
 }
 
 /**
+ * For every URI link in a Chromium-printed PDF, the 1-based page it is on (the first page wins). The Brihad
+ * contents use it to learn where each section landed, with no other package.
+ */
+export function linkTargetPages(pdf: Uint8Array): Map<string, number> {
+  const { text, pageObjs } = parsePdf(pdf);
+  const bodies = new Map<number, string>();
+  for (const m of text.matchAll(/(\d+)\s+0\s+obj([\s\S]*?)endobj/g)) bodies.set(Number(m[1]), m[2] as string);
+  const out = new Map<string, number>();
+  pageObjs.forEach((obj, i) => {
+    const page = bodies.get(obj) ?? "";
+    let refs = /\/Annots\s*\[([^\]]*)\]/.exec(page)?.[1];
+    if (refs === undefined) {
+      const list = /\/Annots\s+(\d+)\s+0\s+R/.exec(page);
+      if (list) refs = /\[([^\]]*)\]/.exec(bodies.get(Number(list[1])) ?? "")?.[1];
+    }
+    for (const ref of (refs ?? "").matchAll(/(\d+)\s+0\s+R/g)) {
+      const uri = /\/URI\s*\(([^)]*)\)/.exec(bodies.get(Number(ref[1])) ?? "")?.[1];
+      if (uri !== undefined && !out.has(uri)) out.set(uri, i + 1);
+    }
+  });
+  return out;
+}
+
+/**
  * Append a bookmark outline to a rendered PDF and return the new bytes.
  *
  * @param pdf    the rendered PDF (from htmlToPdf)
@@ -148,7 +180,7 @@ function parsePdf(pdf: Uint8Array): {
 export function addPdfOutline(pdf: Uint8Array, items: OutlineItem[]): Uint8Array {
   if (items.length === 0) return pdf;
 
-  const { maxObj, rootObj, pageObjs, prevStartXref } = parsePdf(pdf);
+  const { text, maxObj, rootObj, pageObjs, prevStartXref } = parsePdf(pdf);
 
   // Clamp pages into range and drop items with no resolvable page.
   const valid = items
@@ -238,7 +270,7 @@ export function addPdfOutline(pdf: Uint8Array, items: OutlineItem[]): Uint8Array
   // A patched Catalog that adds /Outlines + /PageMode /UseOutlines (so the
   // sidebar opens by default). We re-emit the Root object with the original
   // keys preserved plus our two additions.
-  const rootBodyMatch = new RegExp(`\\b${rootObj}\\s+0\\s+obj([\\s\\S]*?)endobj`).exec(DEC.decode(pdf));
+  const rootBodyMatch = new RegExp(`\\b${rootObj}\\s+0\\s+obj([\\s\\S]*?)endobj`).exec(text);
   if (!rootBodyMatch || rootBodyMatch[1] === undefined) throw new Error("pdf outline: could not read /Root object body");
   let rootInner = rootBodyMatch[1].trim();
   // Strip an existing /Outlines or /PageMode if present, then inject ours.
@@ -290,8 +322,10 @@ export function addPdfOutline(pdf: Uint8Array, items: OutlineItem[]): Uint8Array
     i = j + 1;
   }
   const maxNewObj = xrefEntries[xrefEntries.length - 1]!.obj;
+  // The last trailer in a file replaces the earlier one, so carry the document information over.
+  const info = /\/Info\s+(\d+)\s+0\s+R/.exec(text.slice(Math.max(0, text.lastIndexOf("trailer"))));
   const trailer =
-    `trailer\n<< /Size ${maxNewObj + 1} /Root ${ref(rootObj)} /Prev ${prevStartXref} >>\n` +
+    `trailer\n<< /Size ${maxNewObj + 1} /Root ${ref(rootObj)}${info ? ` /Info ${ref(Number(info[1]))}` : ""} /Prev ${prevStartXref} >>\n` +
     `startxref\n${xrefStart}\n%%EOF\n`;
   chunks.push(latin1Bytes(xref + trailer));
 

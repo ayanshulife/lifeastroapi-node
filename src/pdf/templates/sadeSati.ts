@@ -26,7 +26,12 @@ import {
   layoutDocument,
   type Branding,
   type RawBranding,
+  safeLocale,
+  parseTimestamp,
+  listText,
+  withoutNullItems,
 } from "../shared.js";
+import { own } from "../locales.js";
 
 // ---------------------------------------------------------------------------
 // JSON shapes (exact keys as returned by `client.reports.sadeSati`)
@@ -286,6 +291,26 @@ const LABELS: Record<string, Record<string, string>> = {
     no_future: "খোঁজার সময়সীমায় আগামী কোনো সাড়েসাতির পর্যায় নেই।",
     remedies_intro: "শনির সাড়েসাতির সময় প্রচলিত প্রথাগত প্রতিকারগুলো নিচে দেওয়া হলো। কোনো প্রতিকার শুরু করার আগে নিজের কুণ্ডলী ভালো করে দেখে নেবেন:",
   },
+  pa: {
+    title_sade: "ਸ਼ਨੀ ਦੀ ਸਾੜ੍ਹਸਤੀ ਰਿਪੋਰਟ",
+    born: "ਜਨਮ",
+    at: "ਸਮਾਂ",
+    generated: "ਤਿਆਰ",
+    moon_sign: "ਚੰਦਰ ਰਾਸ਼ੀ",
+    section_current: "ਮੌਜੂਦਾ ਸਥਿਤੀ",
+    section_past: "ਪਿਛਲੀ ਸਾੜ੍ਹਸਤੀ ਦੇ ਪੜਾਅ",
+    section_active_window: "ਮੌਜੂਦਾ ਪੜਾਅ",
+    section_future: "ਆਉਣ ਵਾਲਾ ਪੜਾਅ",
+    section_remedies: "ਸੁਝਾਏ ਗਏ ਉਪਾਅ",
+    current_phase: "ਮੌਜੂਦਾ ਪੜਾਅ",
+    from: "ਸ਼ੁਰੂ",
+    to: "ਅੰਤ",
+    duration: "ਮਿਆਦ",
+    signs_traversed: "ਗੋਚਰ ਦੀਆਂ ਰਾਸ਼ੀਆਂ",
+    no_past: "ਖੋਜ ਦੀ ਸੀਮਾ ਵਿੱਚ ਸਾੜ੍ਹਸਤੀ ਦਾ ਕੋਈ ਪਿਛਲਾ ਪੜਾਅ ਨਹੀਂ ਮਿਲਿਆ।",
+    no_future: "ਖੋਜ ਦੀ ਸੀਮਾ ਵਿੱਚ ਸਾੜ੍ਹਸਤੀ ਦਾ ਕੋਈ ਆਉਣ ਵਾਲਾ ਪੜਾਅ ਨਹੀਂ ਹੈ।",
+    remedies_intro: "ਸ਼ਨੀ ਦੀ ਸਾੜ੍ਹਸਤੀ (ਸਾਢੇ ਸੱਤ ਸਾਲ ਦਾ ਦੌਰ) ਦੌਰਾਨ ਪ੍ਰਚਲਿਤ ਰਵਾਇਤੀ ਉਪਾਅ ਹੇਠਾਂ ਦਿੱਤੇ ਗਏ ਹਨ। ਕੋਈ ਵੀ ਉਪਾਅ ਅਪਣਾਉਣ ਤੋਂ ਪਹਿਲਾਂ ਆਪਣੀ ਕੁੰਡਲੀ ਚੰਗੀ ਤਰ੍ਹਾਂ ਜਾਂਚ ਲਓ:",
+  },
 };
 
 /** The four phase labels, per locale. */
@@ -306,6 +331,8 @@ const STATUS_LABELS: Record<string, Record<string, string>> = {
   gu: { rising: "આરંભ", peak: "શિખર", setting: "અંત", clear: "મુક્ત (સાડાસાતી પનોતી નથી)" },
   // bn: শনির সাড়েসাতি, phases named প্রথম / দ্বিতীয় / তৃতীয় পর্যায় as in the Bengali narrative.
   bn: { rising: "আরম্ভ (প্রথম পর্যায়)", peak: "শীর্ষ (দ্বিতীয় পর্যায়)", setting: "শেষ (তৃতীয় পর্যায়)", clear: "মুক্ত (সাড়েসাতি নেই)" },
+  // pa: ਸ਼ਨੀ ਦੀ ਸਾੜ੍ਹਸਤੀ, phases ਪਹਿਲਾ / ਦੂਜਾ / ਤੀਜਾ ਪੜਾਅ as in the Punjabi narrative.
+  pa: { rising: "ਆਰੰਭ (ਪਹਿਲਾ ਪੜਾਅ)", peak: "ਸਿਖਰ (ਦੂਜਾ ਪੜਾਅ)", setting: "ਅੰਤ (ਤੀਜਾ ਪੜਾਅ)", clear: "ਮੁਕਤ (ਸਾੜ੍ਹਸਤੀ ਨਹੀਂ)" },
 };
 
 /**
@@ -378,6 +405,14 @@ const REMEDIES: Record<string, string[]> = {
     "কুণ্ডলী ভালো করে যাচাই না করে নীলা ধারণ করবেন না; শনির রত্ন সবার জন্য উপযুক্ত নয়।",
     "নিয়মমাফিক দিনচর্যা রাখুন, সৎ আচরণ করুন আর অপ্রয়োজনীয় খরচ এড়িয়ে চলবেন।",
   ],
+  // pa: items exactly as the Hindi (daan: ਸਰ੍ਹੋਂ ਦਾ ਤੇਲ = सरसों का तेल; puja: ਤਿਲ ਦਾ ਤੇਲ = तिल का तेल).
+  pa: [
+    "ਰੋਜ਼ ਹਨੂਮਾਨ ਚਾਲੀਸਾ ਦਾ ਪਾਠ ਕਰੋ, ਖ਼ਾਸ ਤੌਰ 'ਤੇ ਮੰਗਲਵਾਰ ਅਤੇ ਸ਼ਨੀਵਾਰ ਨੂੰ।",
+    "ਸ਼ਨੀਵਾਰ ਨੂੰ ਕਾਲੇ ਤਿਲ, ਸਰ੍ਹੋਂ ਦੇ ਤੇਲ ਜਾਂ ਲੋਹੇ ਦੀਆਂ ਚੀਜ਼ਾਂ ਦਾ ਦਾਨ ਕਰੋ।",
+    "ਸ਼ਨੀ ਦੇਵ ਦੀ ਪੂਜਾ ਤਿਲ ਦੇ ਤੇਲ ਅਤੇ ਨੀਲੇ ਫੁੱਲਾਂ ਨਾਲ ਕਰੋ।",
+    "ਨੀਲਮ ਕੁੰਡਲੀ ਦੀ ਜਾਂਚ ਤੋਂ ਬਾਅਦ ਹੀ ਪਹਿਨੋ; ਸ਼ਨੀ ਦਾ ਰਤਨ ਹਰ ਕਿਸੇ ਲਈ ਢੁਕਵਾਂ ਨਹੀਂ ਹੁੰਦਾ।",
+    "ਅਨੁਸ਼ਾਸਨ ਵਾਲੀ ਦਿਨਚਰਿਆ ਰੱਖੋ, ਨੈਤਿਕ ਆਚਰਣ ਕਰੋ ਅਤੇ ਬੇਲੋੜੇ ਖ਼ਰਚ ਤੋਂ ਬਚੋ।",
+  ],
 };
 
 // ---------------------------------------------------------------------------
@@ -386,19 +421,19 @@ const REMEDIES: Record<string, string[]> = {
 
 /** Narrow a request locale to one we have labels for, else "en". */
 function pickLocale(loc: string | undefined): string {
-  return loc && LABELS[loc] ? loc : "en";
+  return loc && own(LABELS, loc) ? loc : "en";
 }
 
 function label(loc: string, key: string): string {
   const m = LABELS[pickLocale(loc)] ?? LABELS.en ?? {};
   const en = LABELS.en ?? {};
-  return m[key] ?? en[key] ?? "";
+  return own(m, key) ?? own(en, key) ?? "";
 }
 
 function statusLabel(loc: string, status: string | undefined): string {
   const s = status ?? "";
   const m = STATUS_LABELS[pickLocale(loc)];
-  return (m && m[s]) ?? s;
+  return own(m, s) ?? s;
 }
 
 function remediesList(loc: string): string[] {
@@ -429,6 +464,8 @@ function durationLabel(loc: string, years: number | undefined): string {
       return `આશરે ${y} વર્ષ`;
     case "bn":
       return `প্রায় ${y} বছর`;
+    case "pa":
+      return `ਲਗਭਗ ${y} ਸਾਲ`;
     default:
       return `approx ${y} years`;
   }
@@ -524,6 +561,16 @@ function statusDescription(loc: string, st: SadeSatiStatus): string {
           return `শনি এখন আপনার চন্দ্র রাশির (${moon}) পরের রাশিতে আছে। এটি শনির সাড়েসাতির শেষ পর্যায়।`;
       }
       return `এখন আপনি শনির সাড়েসাতি থেকে মুক্ত। শনি (${saturn}) আপনার চন্দ্র রাশি (${moon}) থেকে দূরে আছে।`;
+    case "pa":
+      switch (status) {
+        case "rising":
+          return `ਸ਼ਨੀ ਇਸ ਸਮੇਂ ਤੁਹਾਡੀ ਚੰਦਰ ਰਾਸ਼ੀ (${moon}) ਤੋਂ ਪਿਛਲੀ ਰਾਸ਼ੀ ਵਿੱਚ ਗੋਚਰ ਕਰ ਰਿਹਾ ਹੈ। ਇਹ ਸ਼ਨੀ ਦੀ ਸਾੜ੍ਹਸਤੀ ਦਾ ਪਹਿਲਾ ਪੜਾਅ ਹੈ।`;
+        case "peak":
+          return `ਸ਼ਨੀ ਇਸ ਸਮੇਂ ਤੁਹਾਡੀ ਚੰਦਰ ਰਾਸ਼ੀ (${moon}) ਉੱਤੇ ਹੀ ਗੋਚਰ ਕਰ ਰਿਹਾ ਹੈ। ਇਹ ਸ਼ਨੀ ਦੀ ਸਾੜ੍ਹਸਤੀ ਦਾ ਸਿਖਰ ਵਾਲਾ ਦੂਜਾ ਪੜਾਅ ਹੈ।`;
+        case "setting":
+          return `ਸ਼ਨੀ ਇਸ ਸਮੇਂ ਤੁਹਾਡੀ ਚੰਦਰ ਰਾਸ਼ੀ (${moon}) ਤੋਂ ਅਗਲੀ ਰਾਸ਼ੀ ਵਿੱਚ ਹੈ। ਇਹ ਸ਼ਨੀ ਦੀ ਸਾੜ੍ਹਸਤੀ ਦਾ ਤੀਜਾ ਅਤੇ ਆਖ਼ਰੀ ਪੜਾਅ ਹੈ।`;
+      }
+      return `ਇਸ ਸਮੇਂ ਤੁਸੀਂ ਸ਼ਨੀ ਦੀ ਸਾੜ੍ਹਸਤੀ ਤੋਂ ਮੁਕਤ ਹੋ। ਸ਼ਨੀ (${saturn}) ਤੁਹਾਡੀ ਚੰਦਰ ਰਾਸ਼ੀ (${moon}) ਤੋਂ ਦੂਰ ਹੈ।`;
     default:
       switch (status) {
         case "rising":
@@ -591,7 +638,7 @@ function windowRow(loc: string, w: SadeSatiWindow): string {
   <td>${esc(w.StartDate)}</td>
   <td>${esc(w.EndDate)}</td>
   <td>${esc(durationLabel(loc, w.DurationYears))}</td>
-  <td>${esc((w.SignsTraversed ?? []).join(", "))}</td>
+  <td>${esc(listText(w.SignsTraversed))}</td>
 </tr>`;
 }
 
@@ -634,7 +681,7 @@ function windowsTable(
  */
 function formatGenerated(iso?: string): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = parseTimestamp(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(
@@ -643,6 +690,7 @@ function formatGenerated(iso?: string): string {
 }
 
 export function renderSadeSatiHtml(data: SadeSatiData, branding?: Branding): string {
+  data = withoutNullItems({ ...data, Locale: safeLocale(data.Locale) });
   const loc = data.Locale ?? "";
   const b = resolveBranding(data.Branding, branding);
   const subject = data.Subject ?? {};
@@ -689,7 +737,7 @@ ${windowsTable(loc, data.Past, "no_past")}`;
     <tr class="current-window"><td>${esc(label(loc, "from"))}</td><td>${esc(cur.StartDate)}</td></tr>
     <tr class="current-window"><td>${esc(label(loc, "to"))}</td><td>${esc(cur.EndDate)}</td></tr>
     <tr class="current-window"><td>${esc(label(loc, "signs_traversed"))}</td><td>${esc(
-      (cur.SignsTraversed ?? []).join(", "),
+      listText(cur.SignsTraversed),
     )}</td></tr>
   </tbody>
 </table>`;

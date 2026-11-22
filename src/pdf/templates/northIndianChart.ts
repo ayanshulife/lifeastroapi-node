@@ -11,7 +11,7 @@
  */
 
 import { esc } from "../shared.js";
-import { INDIC_FONT_STACK_ATTR } from "../locales.js";
+import { INDIC_FONT_STACK_ATTR, own } from "../locales.js";
 
 /** One planet to place: short label + house (1..12) + optional flags. */
 export interface ChartPlanet {
@@ -56,6 +56,50 @@ const HOUSE_XY: Record<number, [number, number]> = {
   12: [75, 8],   // top-right, upper triangle
 };
 
+interface CellLayout {
+  /** The most planets this layout is used for. */
+  upTo: number;
+  /** Font size in chart units (the chart is 100 wide). */
+  size: number;
+  /** Rows in fill order: offset toward the middle of the chart, offset down, capacity. */
+  rows: [number, number, number][];
+}
+
+// Offsets are from HOUSE_XY. The sign number keeps its place and the rows go around it. Checked in Chrome for
+// every house, 1 to 9 planets, in every script's labels.
+const CELL_LAYOUTS: Record<"diamond" | "top" | "bottom" | "side", CellLayout[]> = {
+  diamond: [
+    { upTo: 3, size: 4.6, rows: [[0, 1.5, 3]] },
+    { upTo: 9, size: 3.6, rows: [[0, 1, 5], [0, 6, 4]] },
+  ],
+  top: [
+    { upTo: 2, size: 4, rows: [[0.5, 8.5, 2]] },
+    { upTo: 6, size: 3.5, rows: [[0.5, 8, 2], [0.5, -3, 4]] },
+    { upTo: 9, size: 2.8, rows: [[0.5, 7.5, 3], [0.5, -3.2, 6]] },
+  ],
+  bottom: [
+    { upTo: 3, size: 4, rows: [[0.5, 1.5, 3]] },
+    { upTo: 9, size: 3.1, rows: [[0.5, -1, 4], [0.5, 3.9, 5]] },
+  ],
+  side: [
+    { upTo: 2, size: 4, rows: [[3, 1.5, 2]] },
+    { upTo: 5, size: 3.3, rows: [[2.8, 0.8, 3], [0.7, 5.6, 2]] },
+    { upTo: 9, size: 2.8, rows: [[3.2, 0.2, 4], [1.2, 4.4, 3], [-1, 8.6, 2]] },
+  ],
+};
+
+function cellShape(house: number): "diamond" | "top" | "bottom" | "side" {
+  if ([1, 4, 7, 10].includes(house)) return "diamond";
+  if (house === 2 || house === 12) return "top";
+  if (house === 6 || house === 8) return "bottom";
+  return "side";
+}
+
+/** A coordinate with at most one decimal, so every language prints the same digits. */
+function svgNumber(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
 /**
  * Render a North-Indian diamond chart as an inline SVG string.
  */
@@ -96,34 +140,26 @@ export function northIndianChartSvg(opts: NorthChartOptions): string {
     signs += `<text x="${cx}" y="${ny}" font-size="4.4" fill="${signColor}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${sign}</text>`;
   }
 
-  // Planets per house (stacked, wrapping ~3 per line).
+  // Planets per house, laid out for the shape of the cell and how many share it.
   let planetsSvg = "";
   for (const [h, arr] of byHouse) {
-    const pos = HOUSE_XY[h];
+    const pos = own(HOUSE_XY, h);
     if (!pos) continue;
     const [cx, cy] = pos;
-    const labels = arr.map((p) => (p.retro ? `${p.label}` : p.label));
-    // layout up to 3 per row
-    const perRow = 3;
-    const rows: string[][] = [];
-    for (let i = 0; i < labels.length; i += perRow) rows.push(labels.slice(i, i + perRow));
-    const lineH = 4.6;
-    // Planets sit below the sign-number. Normal cells: number is above centre
-    // so planets centre near cy. Top-edge corner cells: number is near the
-    // top border (cy+2.5), so planets must start further down to clear it.
-    const topEdge = cy < 12;
-    const anchor = topEdge ? cy + 9 : cy + 1.5;
-    const startY = anchor - ((rows.length - 1) * lineH) / 2;
-    rows.forEach((row, ri) => {
-      const y = startY + ri * lineH;
+    const inward = cx > 50 ? -1 : 1;
+    const layouts = CELL_LAYOUTS[cellShape(h)];
+    const layout = layouts.find((l) => arr.length <= l.upTo) ?? layouts[layouts.length - 1]!;
+    let next = 0;
+    layout.rows.forEach(([dx, dy, capacity], ri) => {
+      // More bodies than the layout holds (outer planets) share its last row.
+      const end = ri === layout.rows.length - 1 ? arr.length : Math.min(arr.length, next + capacity);
+      const row = arr.slice(next, end);
+      next = end;
+      if (row.length === 0) return;
       const text = row
-        .map((lbl, ci) => {
-          const p = arr[ri * perRow + ci];
-          const col = p?.color ?? "#1a2a6c";
-          return `<tspan fill="${col}">${esc(lbl)}</tspan>`;
-        })
+        .map((p) => `<tspan fill="${p.color ?? "#1a2a6c"}">${esc(p.label)}</tspan>`)
         .join('<tspan> </tspan>');
-      planetsSvg += `<text x="${cx}" y="${y}" font-size="4.6" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${text}</text>`;
+      planetsSvg += `<text x="${svgNumber(cx + inward * dx)}" y="${svgNumber(cy + dy)}" font-size="${layout.size}" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${text}</text>`;
     });
   }
 
@@ -141,7 +177,7 @@ ${planetsSvg}
 </div>`;
 }
 
-/** Short planet labels for chart cells: EN, Devanagari (hi/mr), te, ta, kn, ml, gu, bn. */
+/** Short planet labels for chart cells: EN, Devanagari (hi/mr), te, ta, kn, ml, gu, bn, pa. */
 export const PLANET_LABELS_EN: Record<string, string> = {
   Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me", Jupiter: "Ju",
   Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke",
@@ -194,6 +230,14 @@ export const PLANET_LABELS_BN: Record<string, string> = {
   Venus: "শু", Saturn: "শ", Rahu: "রা", Ketu: "কে",
   Uranus: "ইউ", Neptune: "নে", Pluto: "প্লু",
 };
+// Punjabi: cut from the engine's names (vedic.PlanetPA) like the others:
+// ਸੂ(ਰਜ) ਚੰ(ਦਰਮਾ) ਮੰ(ਗਲ) ਬੁ(ੱਧ) ਬ੍ਰ(ਹਿਸਪਤੀ) ਸ਼ੁ(ੱਕਰ) ਸ਼(ਨੀ) ਰਾ(ਹੂ) ਕੇ(ਤੂ). All nine distinct;
+// Jupiter is ਬ੍ਰ, not the Hindi गु, because the Punjabi reports never call it ਗੁਰੂ.
+export const PLANET_LABELS_PA: Record<string, string> = {
+  Sun: "ਸੂ", Moon: "ਚੰ", Mars: "ਮੰ", Mercury: "ਬੁ", Jupiter: "ਬ੍ਰ",
+  Venus: "ਸ਼ੁ", Saturn: "ਸ਼", Rahu: "ਰਾ", Ketu: "ਕੇ",
+  Uranus: "ਯੂ", Neptune: "ਨੇ", Pluto: "ਪ੍ਲੂ",
+};
 
 /** The chart-cell label table for a locale (English abbreviations by default). */
 export function planetLabelsFor(locale: string | undefined): Record<string, string> {
@@ -213,12 +257,14 @@ export function planetLabelsFor(locale: string | undefined): Record<string, stri
       return PLANET_LABELS_GU;
     case "bn":
       return PLANET_LABELS_BN;
+    case "pa":
+      return PLANET_LABELS_PA;
     default:
       return PLANET_LABELS_EN;
   }
 }
 
-/** Per-planet colors (loosely matching benchmark's colorful abbreviations). */
+/** Per-planet colors. */
 export const PLANET_COLORS: Record<string, string> = {
   Sun: "#e05e18", Moon: "#3a7bd5", Mars: "#c0392b", Mercury: "#27928a",
   Jupiter: "#b8860b", Venus: "#c026a0", Saturn: "#2c3e50", Rahu: "#6d4c41", Ketu: "#00897b",

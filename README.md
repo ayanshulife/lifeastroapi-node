@@ -181,7 +181,7 @@ const chart = await client.chart.planets({
 | `ml` | Malayalam | complete |
 | `gu` | Gujarati | complete |
 | `bn` | Bengali | complete |
-| `pa` | Punjabi | names and terms; longer prose is still English |
+| `pa` | Punjabi | complete |
 
 - **Where it works:** `panchang`, `calendar`, `festivals`, `eclipses`, `planetMoments`,
   `transit`, `milan`, `muhurta`, `chart`, `prashna`, `numerology`, `dasha`, `varshaphal`,
@@ -223,7 +223,7 @@ const chart = await client.chart.planets({
 | `geo` | place search, reverse geocode, timezone, place by id |
 | `tarot` | cards, single card, daily, spread, yes/no |
 | `reports` | kundli (lite/detailed/brihad), match-making, mangal-dosha, sade-sati, varshaphal, numerology, horoscopes |
-| `narrative` | authored Vedic interpretations (lagna, planets, yogas, doshas, dasha-phal, transit-phal, prashna, outlooks, …) in `en/hi/mr/te/ta/kn/ml/gu` (see [Languages](#languages)) |
+| `narrative` | authored Vedic interpretations (lagna, planets, yogas, doshas, dasha-phal, transit-phal, prashna, outlooks, …) in all ten languages (see [Languages](#languages)) |
 | `remedies` | remedies by rule id; `forGraha` (by graha and reason); mantra / pooja / vrat / daan / rudraksha / yantra detail; Lal Kitab remedies |
 | `lalkitab` | Lal Kitab chart and dasha |
 | `meta` | free catalogs: `endpoints` (credit cost of every route), `ayanamsas`, `vedicYogas`, `vedicDoshas`, `vedicLocales`, `version` |
@@ -437,9 +437,8 @@ PDF (see [Fonts](#fonts)).
 it twice so the table of contents shows real page numbers, adds a running header
 and footer, and writes PDF bookmarks. It is the slowest report to produce — give it
 a generous timeout and render it in a background job rather than inside a web
-request. For exact page numbers in the table of contents, also install the optional
-`pdfjs-dist` (`npm install pdfjs-dist`); without it the SDK falls back to an
-estimate.
+request. The page numbers in the table of contents are read from the PDF itself, so
+nothing else needs to be installed for them.
 
 ### Names and places on the cover
 
@@ -459,11 +458,11 @@ const report = await client.reports.matchMaking({
 
 | Field | Effect |
 |---|---|
-| `companyName` | Shown on the cover. |
-| `logoUrl` | Cover logo. `http(s)`, `data:image/...` or a relative URL. |
-| `primaryColor` / `secondaryColor` | Headings, table headers, accents. |
+| `companyName` | Shown on the cover, and in the Brihad running header. |
+| `logoUrl` | Cover logo. `http(s)` or `data:image/...`. A relative URL works in the HTML only: a PDF has no base URL. |
+| `primaryColor` / `secondaryColor` | Headings, table headers, accents, in Brihad too. A colour too pale to read prints as a darker shade. |
 | `footerText` | Line printed in the bottom margin of every page. |
-| `watermarkText` | Optional diagonal watermark. |
+| `watermarkText` | Optional diagonal watermark on every page. |
 
 **Precedence:** the `branding` you pass overrides the per-account branding embedded
 in the report JSON, which falls back to neutral defaults.
@@ -565,12 +564,12 @@ All `*Pdf` functions accept these alongside `branding`:
 | `browser` | — | Reuse a launched browser. Not closed for you. |
 | `puppeteer` | — | Inject the module (`puppeteer-core`). |
 | `launchOptions` | — | Passed to `puppeteer.launch()` when the SDK launches the browser. |
-| `format` | `"A4"` | `A3`, `A5`, `Letter`, `Legal`, `Tabloid`. |
-| `landscape` | `false` | Landscape orientation. |
+| `format` | `"A4"` | `A3`, `A5`, `Letter`, `Legal`, `Tabloid`. Anything but A4 wins over the CSS page size. |
+| `landscape` | `false` | Landscape orientation. Wins over the CSS page size. |
 | `printBackground` | `true` | Print background colours. |
-| `margin` | template's | `{ top, bottom, left, right }`, e.g. `"10mm"`. |
+| `margin` | template's | `{ top, bottom, left, right }`, e.g. `"10mm"`. A side you leave out keeps the template's. |
 | `scale` | `1` | Render scale, 0.1–2. |
-| `timeoutMs` | `30000` | Time allowed for the page to load. |
+| `timeoutMs` | `30000` | Time allowed for the page to load and, separately, to print. |
 
 ### Security
 

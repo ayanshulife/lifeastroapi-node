@@ -29,8 +29,11 @@ import {
   makeLabeler,
   type Branding,
   type RawBranding,
+  safeLocale,
+  parseTimestamp,
+  withoutNullItems,
 } from "../shared.js";
-import { localizeLord, localizeWeekday } from "../locales.js";
+import { localizeLord, localizeWeekday, own } from "../locales.js";
 
 /** Lucky-factor block for a single number (factor sub-fields are json-tagged). */
 export interface NumerologyFactors {
@@ -64,6 +67,8 @@ export interface NumerologyData {
   personality_factors?: NumerologyFactors;
   destiny_factors?: NumerologyFactors;
   compatible_drivers?: number[];
+  /** The person's name, as the endpoint sends it. */
+  name?: string;
 
   // PDF-struct extras (Go fields without json tags → PascalCase).
   Locale?: string;
@@ -249,6 +254,25 @@ const LABELS: Record<string, Record<string, string>> = {
     section_compatibility: "সঙ্গতিপূর্ণ সংখ্যা",
     compat_intro: "আপনার মূলাঙ্কের সঙ্গে অনুকূল সংখ্যা",
   },
+  pa: {
+    title: "ਅੰਕ ਜੋਤਿਸ਼ ਰਿਪੋਰਟ",
+    born: "ਜਨਮ",
+    generated: "ਤਿਆਰ",
+    driver: "ਮੂਲਾਂਕ",
+    driver_alt: "ਜਨਮ ਤਰੀਕ ਦਾ ਅੰਕ",
+    conductor: "ਭਾਗਯਾਂਕ",
+    conductor_alt: "ਜੀਵਨ ਪੰਧ",
+    soul: "ਅੰਤਰ-ਆਤਮਾ ਅੰਕ",
+    personality: "ਸ਼ਖ਼ਸੀਅਤ ਅੰਕ",
+    destiny: "ਨਾਮ ਅੰਕ",
+    section_driver: "ਮੂਲਾਂਕ",
+    section_conductor: "ਭਾਗਯਾਂਕ",
+    section_soul: "ਅੰਤਰ-ਆਤਮਾ ਅੰਕ",
+    section_personality: "ਸ਼ਖ਼ਸੀਅਤ ਅੰਕ",
+    section_destiny: "ਨਾਮ ਅੰਕ",
+    section_compatibility: "ਮੇਲ ਖਾਂਦੇ ਅੰਕ",
+    compat_intro: "ਤੁਹਾਡੇ ਮੂਲਾਂਕ ਨਾਲ ਅਨੁਕੂਲ ਅੰਕ",
+  },
 };
 
 /**
@@ -288,6 +312,7 @@ const FACTOR_LABELS: Record<string, Record<string, string>> = {
   ml: { planet: "ഗ്രഹം", day: "ദിവസം", color: "നിറം", gemstone: "രത്നം", deity: "ദേവത", direction: "ദിക്ക്" },
   gu: { planet: "ગ્રહ", day: "વાર", color: "રંગ", gemstone: "રત્ન", deity: "દેવતા", direction: "દિશા" },
   bn: { planet: "গ্রহ", day: "বার", color: "রং", gemstone: "রত্ন", deity: "দেবতা", direction: "দিক" },
+  pa: { planet: "ਗ੍ਰਹਿ", day: "ਵਾਰ", color: "ਰੰਗ", gemstone: "ਰਤਨ", deity: "ਦੇਵਤਾ", direction: "ਦਿਸ਼ਾ" },
 };
 
 /**
@@ -421,18 +446,32 @@ const NUMBER_MEANINGS: Record<string, Record<string, string>> = {
     "22": "মাস্টার নির্মাতা: বড় স্বপ্নকে বাস্তবে রূপ দেওয়ার ক্ষমতা। 4 সংখ্যার শক্তির বর্ধিত রূপ; আপনি আদর্শকে বাস্তব উত্তরাধিকারে পরিণত করেন।",
     "33": "মাস্টার শিক্ষক: দক্ষতার সঙ্গে নিষ্ঠা। 6 সংখ্যার শক্তির বর্ধিত রূপ; আপনি করুণাময় সেবার দৃষ্টান্ত হয়ে জীবন কাটান।",
   },
+  pa: {
+    "1": "ਅਗਵਾਈ, ਸੁਤੰਤਰਤਾ, ਮੌਲਿਕਤਾ। ਪੱਕੀ ਇੱਛਾ-ਸ਼ਕਤੀ ਅਤੇ ਪਹਿਲ ਕਰਨ ਦੀ ਸਮਰੱਥਾ। ਆਪਣੀ ਪ੍ਰੇਰਨਾ ਨਾਲ ਸ਼ੁਰੂ ਕੀਤੇ ਕੰਮਾਂ ਵਿੱਚ ਤੁਸੀਂ ਸਭ ਤੋਂ ਵਧੀਆ ਰਹਿੰਦੇ ਹੋ; ਕਿਸੇ ਹੋਰ ਦੇ ਹੁਕਮ ਹੇਠ ਚੱਲਣਾ ਤੁਹਾਨੂੰ ਪਸੰਦ ਨਹੀਂ।",
+    "2": "ਸੰਵੇਦਨਸ਼ੀਲਤਾ, ਸਹਿਯੋਗ, ਭਾਈਵਾਲੀ। ਤੁਸੀਂ ਭਾਵਨਾਵਾਂ ਦੇ ਵਹਾਅ ਨੂੰ ਚੰਗੀ ਤਰ੍ਹਾਂ ਪੜ੍ਹ ਲੈਂਦੇ ਹੋ; ਸਹਿਯੋਗ ਵਾਲੇ ਮਾਹੌਲ ਵਿੱਚ ਤੁਸੀਂ ਵਧਦੇ-ਫੁੱਲਦੇ ਹੋ।",
+    "3": "ਪ੍ਰਗਟਾਵਾ, ਰਚਨਾਤਮਕਤਾ, ਆਸ਼ਾਵਾਦ। ਗੱਲਬਾਤ ਅਤੇ ਸਿੱਖਣਾ ਤੁਹਾਡੀਆਂ ਕੁਦਰਤੀ ਤਾਕਤਾਂ ਹਨ; ਪੜ੍ਹਾਉਣਾ, ਲਿਖਣਾ ਅਤੇ ਕਲਾ ਅਨੁਕੂਲ ਹਨ।",
+    "4": "ਵਿਹਾਰਕਤਾ, ਬਣਤਰ, ਮਿਹਨਤ। ਤੁਸੀਂ ਢੰਗ ਨਾਲ ਅਤੇ ਅਨੁਸ਼ਾਸਨ ਵਿੱਚ ਕੰਮ ਕਰਦੇ ਹੋ; ਧੀਰਜ ਨਾਲ ਟਿਕਾਊ ਨੀਂਹ ਬਣਾਉਂਦੇ ਹੋ।",
+    "5": "ਸੁਤੰਤਰਤਾ, ਬਦਲਾਅ, ਬਹੁਪੱਖੀ ਪ੍ਰਤਿਭਾ। ਤੁਸੀਂ ਜਿਗਿਆਸੂ, ਹਿੰਮਤੀ ਅਤੇ ਛੇਤੀ ਸਿੱਖਣ ਵਾਲੇ ਹੋ; ਰੁਚੀ ਬਣਾਈ ਰੱਖਣ ਲਈ ਤੁਹਾਨੂੰ ਵੰਨ-ਸੁਵੰਨਤਾ ਦੀ ਲੋੜ ਹੈ।",
+    "6": "ਜ਼ਿੰਮੇਵਾਰੀ, ਮੇਲ-ਜੋਲ, ਪਰਿਵਾਰ। ਪਾਲਣ ਵਾਲਾ ਸੁਭਾਅ; ਦੂਜਿਆਂ ਦੀ ਦੇਖਭਾਲ ਅਤੇ ਸੁੰਦਰਤਾ ਦੀ ਸਿਰਜਣਾ ਵਿੱਚ ਤੁਸੀਂ ਜੀਵਨ ਦਾ ਮਕਸਦ ਲੱਭਦੇ ਹੋ।",
+    "7": "ਅਧਿਆਤਮਕਤਾ, ਆਤਮ-ਨਿਰੀਖਣ, ਵਿਸ਼ਲੇਸ਼ਣ। ਤੁਸੀਂ ਡੂੰਘੇ ਸੱਚ ਦੇ ਖੋਜੀ ਹੋ; ਖੋਜ, ਦਰਸ਼ਨ ਅਤੇ ਸਾਧਨਾ ਵਿੱਚ ਤੁਸੀਂ ਵਧਦੇ-ਫੁੱਲਦੇ ਹੋ।",
+    "8": "ਸ਼ਕਤੀ, ਉੱਚੀਆਂ ਇੱਛਾਵਾਂ, ਦੁਨਿਆਵੀ ਕੰਮਾਂ ਦੀ ਮੁਹਾਰਤ। ਪ੍ਰਾਪਤੀ ਦੀ ਤੀਬਰ ਇੱਛਾ; ਜਾਇਦਾਦ ਅਤੇ ਕਾਰੋਬਾਰ ਖੜ੍ਹਾ ਕਰਨ ਦੀ ਸਮਰੱਥਾ ਤੁਹਾਡੇ ਵਿੱਚ ਹੈ।",
+    "9": "ਦਇਆ, ਸਰਬ-ਵਿਆਪਕਤਾ, ਸੰਪੂਰਨਤਾ। ਮਨੁੱਖਤਾ-ਪੱਖੀ ਰੁਝਾਨ; ਤੁਸੀਂ ਖੁੱਲ੍ਹੇ ਦਿਲ ਨਾਲ ਦਿੰਦੇ ਹੋ ਅਤੇ ਆਪਣੀ ਮਿਸਾਲ ਨਾਲ ਦੂਜਿਆਂ ਨੂੰ ਪ੍ਰੇਰਿਤ ਕਰਦੇ ਹੋ।",
+    "11": "ਮਾਸਟਰ ਅੰਤਰਦਰਸ਼ੀ: ਉੱਚੀ ਅਧਿਆਤਮਕ ਸੰਵੇਦਨਸ਼ੀਲਤਾ। ਅੰਕ 2 ਦੀ ਊਰਜਾ ਦਾ ਵਧਿਆ ਹੋਇਆ ਰੂਪ; ਦੂਰਦਰਸ਼ੀ ਸਮਰੱਥਾ ਦੇ ਨਾਲ ਨਸਾਂ ਦੀ ਤੀਬਰਤਾ।",
+    "22": "ਮਾਸਟਰ ਨਿਰਮਾਤਾ: ਵੱਡੇ ਸੁਪਨਿਆਂ ਨੂੰ ਸਾਕਾਰ ਕਰਨ ਦੀ ਸਮਰੱਥਾ। ਅੰਕ 4 ਦੀ ਊਰਜਾ ਦਾ ਵਧਿਆ ਹੋਇਆ ਰੂਪ; ਤੁਸੀਂ ਆਦਰਸ਼ਾਂ ਨੂੰ ਠੋਸ ਵਿਰਾਸਤ ਵਿੱਚ ਬਦਲਦੇ ਹੋ।",
+    "33": "ਮਾਸਟਰ ਅਧਿਆਪਕ: ਹੁਨਰ ਦੇ ਨਾਲ ਸਮਰਪਣ। ਅੰਕ 6 ਦੀ ਊਰਜਾ ਦਾ ਵਧਿਆ ਹੋਇਆ ਰੂਪ; ਤੁਸੀਂ ਦਇਆ ਭਰੀ ਸੇਵਾ ਦੀ ਮਿਸਾਲ ਬਣ ਕੇ ਜੀਵਨ ਜਿਊਂਦੇ ਹੋ।",
+  },
 };
 
 /** Mirror of Go `pickNumerologyLocale` — fall back to "en". */
 function pickLocale(loc?: string): string {
-  return loc && LABELS[loc] ? loc : "en";
+  return loc && own(LABELS, loc) ? loc : "en";
 }
 
 /** Mirror of Go `numberMeaning` helper — locale lookup with English fallback. */
 function numberMeaning(loc: string, n: number): string {
   const key = String(n);
   const table = NUMBER_MEANINGS[loc];
-  return table?.[key] ?? NUMBER_MEANINGS.en?.[key] ?? "";
+  return own(table, key) ?? own(NUMBER_MEANINGS.en, key) ?? "";
 }
 
 /** Render the value, or fallback when zero/undefined (mirror of Go `nz`). */
@@ -479,6 +518,8 @@ const EXTRA_CSS = `
 .factors-grid {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: repeat(4, auto);
+  grid-auto-flow: column;
   gap: 2mm 6mm;
   padding: 4mm;
   background: #fafafa;
@@ -524,7 +565,7 @@ function factorsHtml(
 ): string {
   if (!factors) return "";
   // The API sends every factor value in the request language. Older API builds
-  // sent English for te/ta/kn/ml/gu/bn, so planet and weekday names are still
+  // sent English for te/ta/kn/ml/gu/bn/pa, so planet and weekday names are still
   // mapped to the engine's native names (already-native values pass through).
   return `<dl class="factors-grid">
   <dt>${esc(fl("planet"))}</dt><dd>${esc(localizeLord(locale, factors.planet))}</dd>
@@ -568,7 +609,7 @@ function numberSection(
  */
 function formatGenerated(iso?: string): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = parseTimestamp(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(
@@ -577,12 +618,13 @@ function formatGenerated(iso?: string): string {
 }
 
 export function renderNumerologyHtml(data: NumerologyData, branding?: Branding): string {
+  data = withoutNullItems({ ...data, Locale: safeLocale(data.Locale) });
   const b = resolveBranding(data.Branding, branding);
   const locale = pickLocale(data.Locale);
   const label = makeLabeler(LABELS, locale);
   const fl = makeLabeler(FACTOR_LABELS, locale);
 
-  const subjectName = data.Subject?.Name ?? "";
+  const subjectName = data.Subject?.Name || data.name || "";
   // DOB on the cover: prefer the subject header, else the compute `dob` key.
   const dob = data.Subject?.DOB ?? data.dob ?? "";
 

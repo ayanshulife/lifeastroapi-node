@@ -8,7 +8,7 @@
  * Rahu / Ketu (node serpent-head/tail icons).
  */
 
-import { southPlanetToEn } from "../locales.js";
+import { own, southPlanetToEn } from "../locales.js";
 
 const G = (inner: string): string =>
   `<svg viewBox="0 0 48 48" width="34" height="34" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
@@ -65,11 +65,13 @@ const HI_TO_EN: Record<string, string> = {
   "सूर्य": "Sun", "चंद्र": "Moon", "चन्द्र": "Moon", "मंगल": "Mars", "बुध": "Mercury",
   "गुरु": "Jupiter", "बृहस्पति": "Jupiter", "शुक्र": "Venus", "शनि": "Saturn",
   "राहु": "Rahu", "केतु": "Ketu", "अरुण": "Uranus", "वरुण": "Neptune", "यम": "Pluto",
+  // Marathi (= Go vedic.PlanetMR), where they differ from Hindi
+  "मंगळ": "Mars", "बृहस्पती": "Jupiter", "शनी": "Saturn", "राहू": "Rahu", "केतू": "Ketu",
 };
 
 /** Return the glyph SVG for a planet name (EN, Devanagari, te/ta/kn/ml), or "". */
 export function planetGlyph(name: string | undefined): string {
   if (!name) return "";
-  const key = PLANET_GLYPHS[name] ? name : HI_TO_EN[name] ?? (southPlanetToEn(name) || name);
-  return PLANET_GLYPHS[key] ?? "";
+  const key = own(PLANET_GLYPHS, name) ? name : own(HI_TO_EN, name) ?? (southPlanetToEn(name) || name);
+  return own(PLANET_GLYPHS, key) ?? "";
 }

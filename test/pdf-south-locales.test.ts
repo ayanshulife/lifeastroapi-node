@@ -1,5 +1,5 @@
 /**
- * Telugu / Tamil / Kannada / Malayalam / Gujarati / Bengali (own-script) PDF templates.
+ * Telugu / Tamil / Kannada / Malayalam / Gujarati / Bengali / Punjabi (own-script) PDF templates.
  *
  * Every template is rendered from a fixture whose data fields are already in
  * the target locale (as the API sends them), then the visible text is checked:
@@ -31,8 +31,8 @@ import { LABELS as VARSHA_LABELS } from "../src/pdf/templates/varshaphal.js";
 import { BASE_CSS } from "../src/pdf/shared.js";
 import { PLANET_NAMES, RASHI_NAMES, WEEKDAY_NAMES, localizeWeekday } from "../src/pdf/locales.js";
 
-type Loc = "te" | "ta" | "kn" | "ml" | "gu" | "bn";
-const LOCALES: Loc[] = ["te", "ta", "kn", "ml", "gu", "bn"];
+type Loc = "te" | "ta" | "kn" | "ml" | "gu" | "bn" | "pa";
+const LOCALES: Loc[] = ["te", "ta", "kn", "ml", "gu", "bn", "pa"];
 
 const SCRIPT: Record<Loc, RegExp> = {
   te: /[ఀ-౿]/g,
@@ -41,18 +41,19 @@ const SCRIPT: Record<Loc, RegExp> = {
   ml: /[ഀ-ൿ]/g,
   gu: /[઀-૿]/g,
   bn: /[ঀ-৿]/g,
+  pa: /[\u0A00-\u0A7F]/g,
 };
 const DEVANAGARI = /[ऀ-ॿ]/;
-/** Bengali ends a sentence with the danda । ॥ (U+0964/5, Devanagari block): punctuation, not Hindi. */
+/** Bengali and Punjabi end a sentence with the danda । ॥ (U+0964/5, Devanagari block): punctuation, not Hindi. */
 const DEVANAGARI_LETTER = /[\u0900-\u0963\u0966-\u097F]/;
 function devanagariFor(loc: Loc): RegExp {
-  return loc === "bn" ? DEVANAGARI_LETTER : DEVANAGARI;
+  return loc === "bn" || loc === "pa" ? DEVANAGARI_LETTER : DEVANAGARI;
 }
 
 /** A short native word used as stand-in body text from the API. */
-const WORD: Record<Loc, string> = { te: "నమూనా వాక్యం.", ta: "மாதிரி வாக்கியம்.", kn: "ಮಾದರಿ ವಾಕ್ಯ.", ml: "മാതൃകാ വാക്യം.", gu: "નમૂનાનું વાક્ય.", bn: "নমুনা বাক্য।" };
+const WORD: Record<Loc, string> = { te: "నమూనా వాక్యం.", ta: "மாதிரி வாக்கியம்.", kn: "ಮಾದರಿ ವಾಕ್ಯ.", ml: "മാതൃകാ വാക്യം.", gu: "નમૂનાનું વાક્ય.", bn: "নমুনা বাক্য।", pa: "ਨਮੂਨੇ ਦਾ ਵਾਕ।" };
 /** Yoga / dosha names as the API's NameLocal field sends them. */
-const YOGA: Record<Loc, string> = { te: "గజకేసరి యోగం", ta: "கஜகேசரி யோகம்", kn: "ಗಜಕೇಸರಿ ಯೋಗ", ml: "ഗജകേസരി യോഗം", gu: "ગજકેસરી યોગ", bn: "গজকেশরী যোগ" };
+const YOGA: Record<Loc, string> = { te: "గజకేసరి యోగం", ta: "கஜகேசரி யோகம்", kn: "ಗಜಕೇಸರಿ ಯೋಗ", ml: "ഗജകേസരി യോഗം", gu: "ગજકેસરી યોગ", bn: "গজকেশরী যোগ", pa: "ਗਜਕੇਸਰੀ ਯੋਗ" };
 const NAK: Record<Loc, [string, string]> = {
   te: ["మఖ", "అశ్విని"],
   ta: ["மகம்", "அசுவினி"],
@@ -60,6 +61,7 @@ const NAK: Record<Loc, [string, string]> = {
   ml: ["മകം", "അശ്വതി"],
   gu: ["મઘા", "અશ્વિની"],
   bn: ["মঘা", "অশ্বিনী"],
+  pa: ["ਮਘਾ", "ਅਸ਼ਵਨੀ"],
 };
 
 /** Tokens that are data or branding, not template labels, and may stay Latin. */
@@ -332,7 +334,7 @@ const RENDERERS: Array<{ name: string; render: (loc: Loc) => string }> = [
   },
 ];
 
-describe("PDF templates render fully in te / ta / kn / ml / gu / bn", () => {
+describe("PDF templates render fully in te / ta / kn / ml / gu / bn / pa", () => {
   for (const { name, render } of RENDERERS) {
     for (const loc of LOCALES) {
       it(`${name} [${loc}]: no English labels, ${loc} script, no Devanagari`, () => {
@@ -480,6 +482,41 @@ describe("south-locale specifics", () => {
     }
   });
 
+  it("Punjabi: engine names, Yogini lords, chart labels, Part banner, ਤੁਸੀਂ register, no Hindi, no Sikh terms", () => {
+    expect(PLANET_NAMES.pa!.Jupiter).toBe("ਬ੍ਰਹਿਸਪਤੀ");
+    expect(RASHI_NAMES.pa![1]).toBe("ਬ੍ਰਿਸ਼ਭ");
+    expect(localizeWeekday("pa", "Thursday")).toBe("ਵੀਰਵਾਰ");
+    const num = RENDERERS.find((r) => r.name === "numerology")!.render("pa");
+    expect(num).toContain("ਸ਼ੁੱਕਰ");
+    expect(num).toContain("ਸ਼ੁੱਕਰਵਾਰ");
+    const brihad = RENDERERS.find((r) => r.name === "kundliBrihad")!.render("pa");
+    expect((brihad.match(/class="north-chart"/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(brihad).toContain(">ਸੂ<");
+    expect(brihad).toContain(">ਸ਼<"); // Saturn (fixture planets: Sun, Moon, Mars, Saturn)
+    expect(brihad).toContain("ਭਾਗ 1:");
+    expect(brihad).toContain("ਨਵਾਂਸ਼ ਕੁੰਡਲੀ");
+    const dasha = RENDERERS.find((r) => r.name === "dashaAnalysis")!.render("pa");
+    expect(dasha).toContain("ਸ਼ਨੀ");
+    expect(dasha).toContain("ਮੰਗਲਾ");
+    const sade = RENDERERS.find((r) => r.name === "sadeSati")!.render("pa");
+    expect(sade).toContain("ਸ਼ਨੀ ਦੀ ਸਾੜ੍ਹਸਤੀ");
+    expect(sade).toContain("ਸਰ੍ਹੋਂ ਦੇ ਤੇਲ");
+    const match = RENDERERS.find((r) => r.name === "matchMaking")!.render("pa");
+    expect(match).toContain("ਨਾੜੀ ਦੋਸ਼");
+    expect(match).toContain("ਮਾਂਗਲਿਕ ਦੋਸ਼");
+    for (const { render } of RENDERERS) {
+      const text = visibleText(render("pa")).replace(/ਆਪਣੇ ਆਪ/g, " ");
+      // Register is ਤੁਸੀਂ; never ਤੂੰ / ਤੇਰਾ / the honorific ਆਪ (explicit Gurmukhi boundaries).
+      expect(text).not.toMatch(/(?<![\u0A00-\u0A7F])(ਤੂੰ|ਤੈਨੂੰ|ਤੇਰਾ|ਤੇਰੀ|ਤੇਰੇ|ਆਪ)(?![\u0A00-\u0A7F])/);
+      // Jupiter is ਬ੍ਰਹਿਸਪਤੀ (never ਗੁਰੂ); ॐ is ਓਮ (never ੴ); no Sikh sacred words, no ਜਾਤਕ, no referral.
+      expect(text).not.toMatch(/ਗੁਰੂ|ੴ|ਹਉਮੈ|ਬਾਣੀ|ਅਰਦਾਸ|ਸਿਮਰਨ|ਵਾਹਿਗੁਰੂ|ਗੁਰਦੁਆਰ|ਜਾਤਕ|ਜੋਤਸ਼ੀ|ਜੋਤਿਸ਼ੀ|ਪੰਡਿਤ|ਪੁਰੋਹਿਤ|ਸਾੜ੍ਹੇਸਾਤੀ/);
+      expect(DEVANAGARI_LETTER.test(text)).toBe(false);
+      // ASCII digits, decomposed nukta (no precomposed ਸ਼ ਖ਼ ਗ਼ ਜ਼ ਫ਼ ਲ਼), no ZWNJ / ZWJ (the em dash
+      // check runs on the label tables; a few template separators are shared by every locale).
+      expect(text).not.toMatch(/[\u0A66-\u0A6F\u0A33\u0A36\u0A59-\u0A5B\u0A5E\u200c\u200d]/);
+    }
+  });
+
   it("font stacks cover Telugu, Tamil, Kannada and Malayalam everywhere a font is set", () => {
     const html = RENDERERS.find((r) => r.name === "kundliDetailed")!.render("kn");
     const stacks = [...html.matchAll(/font-family:\s*([^;}"]+)/g)].map((m) => m[1]!);
@@ -492,6 +529,7 @@ describe("south-locale specifics", () => {
       expect(s).toContain("Noto Sans Malayalam");
       expect(s).toContain("Noto Sans Gujarati");
       expect(s).toContain("Noto Sans Bengali");
+      expect(s).toContain("Noto Sans Gurmukhi");
     }
     expect(BASE_CSS).toMatch(/:where\(html:lang\(te\), html:lang\(ta\), html:lang\(kn\), html:lang\(ml\)\) body/);
   });
@@ -512,7 +550,7 @@ describe("API NameLocal / LordLocal fields", () => {
     Doshas: { Mangal: { NameEN: "Mangal Dosha", NameHI: "मंगल दोष", NameLocal: "LOCAL_DOSHA", Severity: "present", Body: "x" } },
   };
 
-  for (const loc of ["hi", "te", "ta", "kn", "bn"]) {
+  for (const loc of ["hi", "te", "ta", "kn", "bn", "pa"]) {
     it(`are preferred when present [${loc}] (Detailed + Brihad)`, () => {
       for (const html of [
         renderKundliDetailedHtml({ ...base, Locale: loc }),

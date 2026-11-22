@@ -21,6 +21,9 @@ import {
   layoutDocument,
   type Branding,
   type NarrativeSection,
+  safeLocale,
+  parseTimestamp,
+  withoutNullItems,
 } from "../shared.js";
 // Mid-tier enrichment: reuse the audited Brihad section labels + helpers + types
 // so the Detailed report's dasha/house/yoga/dosha blocks are identical to Brihad
@@ -309,6 +312,28 @@ export const LABELS: Record<string, Record<string, string>> = {
     karana: "করণ",
     sources: "সূত্র",
   },
+  pa: {
+    title_kundli: "ਵਿਸਤ੍ਰਿਤ ਕੁੰਡਲੀ",
+    born: "ਜਨਮ",
+    at: "ਸਮਾਂ",
+    generated: "ਤਿਆਰ",
+    section_ascendant: "ਲਗਨ",
+    section_planets: "ਗ੍ਰਹਿ ਸਥਿਤੀ",
+    section_panchang: "ਜਨਮ ਪੰਚਾਂਗ",
+    section_interpretation: "ਵਿਆਖਿਆ",
+    ascendant: "ਲਗਨ",
+    planet: "ਗ੍ਰਹਿ",
+    sign: "ਰਾਸ਼ੀ",
+    degree: "ਅੰਸ਼",
+    house: "ਭਾਵ",
+    nakshatra: "ਨਛੱਤਰ",
+    pada: "ਪਦ",
+    lord: "ਸੁਆਮੀ",
+    tithi: "ਤਿਥੀ",
+    yoga: "ਯੋਗ",
+    karana: "ਕਰਣ",
+    sources: "ਸਰੋਤ",
+  },
 };
 
 /**
@@ -318,7 +343,7 @@ export const LABELS: Record<string, Record<string, string>> = {
  */
 function formatGenerated(iso?: string): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = parseTimestamp(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(
@@ -360,6 +385,7 @@ export function renderKundliDetailedHtml(
   data: KundliDetailedData,
   branding?: Branding,
 ): string {
+  data = withoutNullItems({ ...data, Locale: safeLocale(data.Locale) });
   const resolved = resolveBranding(data.Branding, branding);
   const t = makeLabeler(LABELS, data.Locale);
 

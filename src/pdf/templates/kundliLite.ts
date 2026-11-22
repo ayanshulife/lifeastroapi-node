@@ -19,6 +19,9 @@ import {
   makeLabeler,
   type Branding,
   type RawBranding,
+  safeLocale,
+  parseTimestamp,
+  withoutNullItems,
 } from "../shared.js";
 
 /** A single planetary placement (PascalCase struct, snake_case JSON fields). */
@@ -229,6 +232,23 @@ const LABELS: Record<string, Record<string, string>> = {
     house: "ভাব",
     upsell: "যোগ, দশা ও প্রতিকারসহ বিস্তারিত বিশ্লেষণের জন্য বিস্তারিত কুণ্ডলী বা বৃহৎ কুণ্ডলী রিপোর্ট নিন।",
   },
+  pa: {
+    title_lite: "ਜਨਮ ਕੁੰਡਲੀ",
+    born: "ਜਨਮ",
+    at: "ਸਮਾਂ",
+    generated: "ਤਿਆਰ",
+    section_ascendant: "ਲਗਨ",
+    section_planets: "ਗ੍ਰਹਿ ਸਥਿਤੀ",
+    ascendant: "ਲਗਨ",
+    nakshatra: "ਨਛੱਤਰ",
+    pada: "ਪਦ",
+    lord: "ਸੁਆਮੀ",
+    planet: "ਗ੍ਰਹਿ",
+    sign: "ਰਾਸ਼ੀ",
+    degree: "ਅੰਸ਼",
+    house: "ਭਾਵ",
+    upsell: "ਯੋਗ, ਦਸ਼ਾ ਅਤੇ ਉਪਾਵਾਂ ਸਮੇਤ ਵਿਸਤ੍ਰਿਤ ਵਿਸ਼ਲੇਸ਼ਣ ਲਈ ਵਿਸਤ੍ਰਿਤ ਕੁੰਡਲੀ ਜਾਂ ਬ੍ਰਿਹਤ ਕੁੰਡਲੀ ਰਿਪੋਰਟ ਲਓ।",
+  },
 };
 
 /**
@@ -274,7 +294,7 @@ const EXTRA_CSS = `
  */
 function formatGenerated(iso?: string): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = parseTimestamp(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(
@@ -283,6 +303,7 @@ function formatGenerated(iso?: string): string {
 }
 
 export function renderKundliLiteHtml(data: KundliLiteData, branding?: Branding): string {
+  data = withoutNullItems({ ...data, Locale: safeLocale(data.Locale) });
   const b = resolveBranding(data.Branding, branding);
   const locale = data.Locale || "en";
   const label = makeLabeler(LABELS, locale);

@@ -190,7 +190,7 @@ describe("branding sanitization (security)", () => {
 
   it("accepts valid color forms (hex 3/4/6/8 / named / rgb)", () => {
     expect(renderKundliDetailedHtml(kundliDetailed, { primaryColor: "#6b21a8" })).toContain("--brand-primary: #6b21a8");
-    expect(renderKundliDetailedHtml(kundliDetailed, { primaryColor: "#abcd" })).toContain("--brand-primary: #abcd");
+    expect(renderKundliDetailedHtml(kundliDetailed, { primaryColor: "#123d" })).toContain("--brand-primary: #123d");
     expect(renderKundliDetailedHtml(kundliDetailed, { primaryColor: "rebeccapurple" })).toContain("--brand-primary: rebeccapurple");
     expect(renderKundliDetailedHtml(kundliDetailed, { primaryColor: "rgb(107, 33, 168)" })).toContain("--brand-primary: rgb(107, 33, 168)");
   });
@@ -222,7 +222,7 @@ describe("branding sanitization (security)", () => {
     expect(html).toContain("\\5c "); // escaped backslash
     expect(html).toContain("\\3c "); // escaped <
     // The watermark block's own declarations stay intact.
-    expect(html).toContain("transform: translate(-50%, -50%) rotate(-30deg)");
+    expect(html).toContain("transform: translateY(-50%) rotate(-30deg)");
   });
 });
 
@@ -333,7 +333,7 @@ describe("horoscope periods & locale fallback", () => {
         ...base,
         period: "daily",
         period_key: "2026-06-17",
-        language: "pa", // no PDF label table (te/ta/kn/ml have one)
+        language: "or", // no PDF label table (te/ta/kn/ml/gu/bn/pa have one)
         slow_movers: [{ planet: "Jupiter", current_sign: "Cancer", heading: "x", body: "y" }],
       });
     }).not.toThrow();
@@ -379,7 +379,8 @@ describe("mangalDosha template", () => {
     expect(html).toContain("Mars does not occupy"); // absence diagnosis
     expect(html).toContain("no Mangal Dosha-related obstacle"); // marriage prose
     expect(html).toContain("No specific Mars-related remedies"); // none-remedies
-    expect(html).toContain("<dd>—</dd>"); // empty houses → fallback dash in the diagnostic
+    expect(html).not.toContain("<dd>—</dd>"); // empty houses → no house row, so no dash-only line
+    expect(html).not.toContain("Mars in House(s)");
   });
 
   it("shows the Mild badge for partial dosha", () => {

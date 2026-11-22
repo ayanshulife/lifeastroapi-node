@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.14.0 (2026-11-22)
+
+PDF reports:
+
+- Punjabi (Gurmukhi) labels and text in all ten report templates.
+- Marathi Brihad charts show all nine planets (Mars, Jupiter, Saturn, Rahu and Ketu were missing in the Navamsa and
+  the other divisional charts).
+- Brihad bookmarks keep Malayalam script, and the PDF keeps its title.
+- Brihad running header and footer use the `branding` you pass, field by field over the report's.
+- Numerology prints the person's name and lays each label above its own value.
+- Varshaphal prints the solar return in readable form: local time when the report carries `SolarReturnLocal`,
+  otherwise UTC.
+- Ashtakoota headings say 36 guna in hi, mr, gu, bn and pa. The max and score column headings line up with the numbers.
+- Page breaks: no clipped glyph tops at the foot of a page, and no heading left alone at a page end.
+- North Indian charts lay out 1 to 9 planets by the shape of the cell, inside it and clear of the sign number, in
+  every script. Long dasha level names no longer touch the lord name.
+- Brihad: Part 1 starts on a page of its own after the contents, and the running header and footer use a sans-serif face.
+- A timestamp without a zone is read as UTC, whatever the machine's time zone. An invalid `Locale` such as `toString`
+  renders English.
+- Values in two Brihad sections are HTML-escaped. The rendered HTML carries no CSS comments. A logo URL is never reworded.
+- `cleanNarrative` is fast on long text.
+- Brihad prints `watermarkText` on every page, behind the content. In every report a long watermark is sized to stay on
+  the page.
+- Brihad follows your brand colours, or the report's: headings, banners, table heads, contents, charts, header and
+  footer. The API's default colours keep the saffron design. In every report a colour too pale to read prints as a
+  darker shade of itself, and a word that is not a colour falls back to the default.
+- Print options work on the report templates: `margin` (side by side), `format`, `landscape` and
+  `printBackground: false`. `landscape` or a `format` other than A4 now also wins over an `@page` size in your own
+  HTML given to `htmlToPdf`; pass `preferCSSPageSize: true` to keep the CSS size. `timeoutMs` covers printing as well as
+  loading. A `footerTemplate` you pass with `displayHeaderFooter` replaces the report's footer line.
+  `kundliBrihadPdf` takes your `headerTemplate`, `footerTemplate` and `displayHeaderFooter`.
+- Blank or whitespace-only branding fields count as not set, in the Brihad header and footer too. Company and footer
+  text print as written. A `//host/logo.png` logo URL is fetched over https.
+- The Brihad contents show exact page numbers without `pdfjs-dist`, read from the PDF itself.
+- Brihad page breaks: the Part 1 planet table stays on its page, a section's last few lines or rows no longer get a
+  page of their own, very short sections share a page, and the contents take fewer pages.
+- The English and Malayalam Brihad print at full size. A wide friendship table made Chrome shrink the whole report
+  to about 91%, so their text is now larger and those two reports are about 10% longer.
+- The Mangal Dosha report leaves out the "Mars in House(s)" row when there is no dosha, instead of printing a dash.
+- The English Brihad prints "Temporary friend", "Temporary enemy" and "Graha shanti" instead of the API's codes
+  (`TempFriend`, `TempEnemy`, `graha_shanti`).
+- With `printBackground: false` the watermark stays whole behind tables and boxes.
+- A field of the report JSON that should be a list and is not no longer throws: that block is left out, or prints the
+  value it has.
+- A `null` inside a list of the report JSON no longer throws: that item is skipped.
+- A value such as `constructor` in the report JSON prints like any other unknown value.
+- The Brihad gem note in English, Hindi and Marathi asks the reader to check their chart, as the other seven languages
+  already did, instead of sending them to an astrologer.
+
+Other changes:
+
+- `HouseSystem` type: adds `"whole_sign"`, the name the API reads. `"whole-sign"` stays in the type and works: it answered 400 `invalid_param` until 2026-11-21, when the API started to accept it.
+- Punjabi (`pa`) is now a complete language: readings, horoscopes, reports and Lal Kitab come back in Punjabi.
+
 ## 0.13.0 — 2026-11-15
 
 - New `prashna.kpHorary({ number, lat, lon, tz, date, time })`: the KP horary chart for a number from 1 to 249, cast for the moment and place of judgement. Returns the horary ascendant (the first degree of that number's part), the 12 Placidus cusps with star, sub and sub-sub lords and significators, the planets with KP lords and houses, planet significators, the KP 4-step chain and the ruling planets. Uses the Krishnamurti ayanamsa unless `ayanamsa` is sent. 30 credits.

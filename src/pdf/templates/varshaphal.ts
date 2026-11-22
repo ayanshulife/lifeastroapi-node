@@ -25,7 +25,11 @@ import {
   makeLabeler,
   layoutDocument,
   type Branding,
+  safeLocale,
+  parseTimestamp,
+  withoutNullItems,
 } from "../shared.js";
+import { own } from "../locales.js";
 
 /** A sign + degree pair (snake_case keys, as in the API JSON). */
 export interface VarshaphalPlacement {
@@ -82,6 +86,8 @@ export interface VarshaphalData {
   TargetYear?: number;
   /** Solar-return moment, ISO-8601, handler-formatted (e.g. "2026-06-14T21:53:59Z"). */
   SolarReturnISO?: string;
+  /** The same moment in the zone of the birth, e.g. "2027-01-15 22:09 IST". */
+  SolarReturnLocal?: string;
   Ascendant?: VarshaphalPlacement;
   Planets?: VarshaphalPlanet[];
   Muntha?: VarshaphalMuntha;
@@ -284,6 +290,27 @@ export const LABELS: Record<string, Record<string, string>> = {
     sign: "রাশি",
     degree: "অংশ",
   },
+  pa: {
+    title_varsha: "ਵਰਸ਼ਫਲ: ਸਾਲਾਨਾ ਭਵਿੱਖਫਲ",
+    born: "ਜਨਮ",
+    at: "ਸਮਾਂ",
+    generated: "ਤਿਆਰ",
+    section_solar_return: "ਸੂਰਜ ਦੀ ਵਾਪਸੀ ਦਾ ਪਲ",
+    section_planets_sr: "ਸੂਰਜ ਦੀ ਵਾਪਸੀ ਵੇਲੇ ਗ੍ਰਹਿ ਸਥਿਤੀ",
+    section_outlook: "ਸਾਲਾਨਾ ਨਜ਼ਰੀਆ",
+    solar_return_at: "ਸੂਰਜ ਦੀ ਵਾਪਸੀ ਦਾ ਸਮਾਂ",
+    ascendant: "ਲਗਨ",
+    nakshatra: "ਨਛੱਤਰ",
+    pada: "ਪਦ",
+    muntha: "ਮੁੰਥਾ",
+    varsha_lord: "ਵਰਸ਼ ਦਾ ਸੁਆਮੀ",
+    house: "ਭਾਵ",
+    from_natal_lagna: "ਜਨਮ ਲਗਨ ਤੋਂ",
+    hora_number: "ਹੋਰਾ",
+    planet: "ਗ੍ਰਹਿ",
+    sign: "ਰਾਸ਼ੀ",
+    degree: "ਅੰਸ਼",
+  },
 };
 
 /** Report-specific CSS: the prominent year badge on the cover, plus the
@@ -317,7 +344,7 @@ const EXTRA_CSS = `
  */
 function formatGenerated(iso?: string): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = parseTimestamp(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(
@@ -375,7 +402,7 @@ function outlookText(
     }
     return `मुन्था ${house} व्या स्थानात आहे — ${year} वर्षात मिश्र परिणाम संभाव्य. महत्त्वाच्या निर्णयांपूर्वी आपली कुंडली सखोल तपासून घ्या.`;
   }
-  // te / ta / kn / ml / gu / bn are written from the Hindi; the "consult an astrologer" line
+  // te / ta / kn / ml / gu / bn / pa are written from the Hindi; the "consult an astrologer" line
   // of the mixed band became "study your chart first" in every locale
   // (2026-11-07: no astrologer referral anywhere).
   if (locale === "te") {
@@ -432,6 +459,15 @@ function outlookText(
     }
     return `মুন্থার অবস্থান ভাব ${house}; ${year} সালে মিশ্র ফল দেখা দিতে পারে। বড় সিদ্ধান্তের আগে নিজের কুণ্ডলী ভালো করে দেখে নেবেন।`;
   }
+  if (locale === "pa") {
+    if (band === "favorable") {
+      return `ਮੁੰਥਾ ਦਾ ਭਾਵ ${house} ਵਿੱਚ ਹੋਣਾ ਸਾਲ ${year} ਨੂੰ ਆਮ ਤੌਰ 'ਤੇ ਅਨੁਕੂਲ ਬਣਾਉਂਦਾ ਹੈ; ਟੀਚੇ ਪੂਰੇ ਹੋਣ, ਟਿਕਾਅ ਜਾਂ ਅਧਿਆਤਮਕ ਤਰੱਕੀ ਦੀ ਸੰਭਾਵਨਾ ਵਧਦੀ ਹੈ।`;
+    }
+    if (band === "challenging") {
+      return `ਮੁੰਥਾ ਦਾ ਭਾਵ ${house} ਵਿੱਚ ਹੋਣਾ ਸਾਲ ${year} ਨੂੰ ਕੁਝ ਚੁਣੌਤੀ ਭਰਿਆ ਬਣਾ ਸਕਦਾ ਹੈ। ਸਿਹਤ, ਖ਼ਰਚ ਜਾਂ ਕਰਜ਼ੇ ਨਾਲ ਜੁੜੇ ਮਾਮਲਿਆਂ ਵਿੱਚ ਸਾਵਧਾਨੀ ਰੱਖੋ।`;
+    }
+    return `ਮੁੰਥਾ ਭਾਵ ${house} ਵਿੱਚ ਹੈ; ਸਾਲ ${year} ਵਿੱਚ ਮਿਲੇ-ਜੁਲੇ ਨਤੀਜੇ ਆ ਸਕਦੇ ਹਨ। ਵੱਡੇ ਫ਼ੈਸਲਿਆਂ ਤੋਂ ਪਹਿਲਾਂ ਆਪਣੀ ਕੁੰਡਲੀ ਨੂੰ ਡੂੰਘਾਈ ਨਾਲ ਜਾਂਚ ਲਓ।`;
+  }
   if (band === "favorable") {
     return `Muntha in house ${house} makes ${year} broadly favorable — increased likelihood of goal attainment, stability, or spiritual progress.`;
   }
@@ -453,11 +489,12 @@ export function renderVarshaphalHtml(
   data: VarshaphalData,
   branding?: Branding,
 ): string {
+  data = withoutNullItems({ ...data, Locale: safeLocale(data.Locale) });
   const resolved = resolveBranding(data.Branding, branding);
   const t = makeLabeler(LABELS, data.Locale);
-  // Narrow the locale to one the outlook prose is authored for (en/hi/mr/te/ta/kn/ml/gu/bn),
+  // Narrow the locale to one the outlook prose is authored for (en/hi/mr/te/ta/kn/ml/gu/bn/pa),
   // matching Go's pickVarshaphalLocale fallback to "en".
-  const loc = data.Locale && LABELS[data.Locale] ? data.Locale : "en";
+  const loc = data.Locale && own(LABELS, data.Locale) ? data.Locale : "en";
 
   const subject = data.Subject ?? {};
   const asc = data.Ascendant ?? {};
@@ -482,7 +519,7 @@ export function renderVarshaphalHtml(
   // Solar-return moment + ascendant summary.
   const solarReturn = `<h2>${esc(t("section_solar_return"))}</h2>
 <p>
-  <strong>${esc(t("solar_return_at"))}:</strong> ${esc(data.SolarReturnISO)}<br>
+  <strong>${esc(t("solar_return_at"))}:</strong> ${esc(data.SolarReturnLocal || formatGenerated(data.SolarReturnISO))}<br>
   <strong>${esc(t("ascendant"))}:</strong>
   ${esc(asc.sign)} (${esc(asc.dms_within)}) —
   ${esc(t("nakshatra"))}: ${esc(asc.nakshatra)},

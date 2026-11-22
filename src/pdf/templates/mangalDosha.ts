@@ -23,7 +23,11 @@ import {
   layoutDocument,
   type Branding,
   type RawBranding,
+  safeLocale,
+  parseTimestamp,
+  withoutNullItems,
 } from "../shared.js";
+import { own } from "../locales.js";
 
 // ---------------------------------------------------------------------------
 // JSON shapes (exact keys as returned by `client.reports.mangalDosha`)
@@ -133,7 +137,7 @@ const LABELS: Record<string, Record<string, string>> = {
     remedies_intro:
       "मंगळ दोषासाठी सामान्यतः शिफारस केले जाणारे पारंपरिक उपाय खालील आहेत. कोणताही उपाय अंगीकारण्यापूर्वी आपली कुंडली पूर्णपणे तपासून घ्या:",
   },
-  // te / ta / kn / ml / gu / bn are written from the Hindi (Malayalam: ചൊവ്വാദോഷം, Gujarati: મંગળ દોષ, Bengali: মাঙ্গলিক দোষ). Telugu names the dosha after
+  // te / ta / kn / ml / gu / bn / pa are written from the Hindi (Malayalam: ചൊവ്വാദോഷം, Gujarati: મંગળ દોષ, Bengali: মাঙ্গলিক দোষ, Punjabi: ਮਾਂਗਲਿਕ ਦੋਸ਼). Telugu names the dosha after
   // కుజుడు (= PlanetTE "Mars"), Tamil after செவ்வாய். The Hindi "consult a
   // qualified astrologer" line became "check your chart fully first" in every
   // locale (2026-11-07: no astrologer referral anywhere; B2B clients are astrologers).
@@ -249,6 +253,24 @@ const LABELS: Record<string, Record<string, string>> = {
     diagnosis: "নির্ণয়",
     cancellation_intro: "শাস্ত্রীয় নিয়ম অনুযায়ী নিচের কারণগুলোর জন্য দোষের পরিহার হয়:",
     remedies_intro: "মাঙ্গলিক দোষের জন্য সাধারণত যে প্রথাগত প্রতিকারগুলোর কথা বলা হয়, সেগুলো নিচে দেওয়া হলো। কোনো প্রতিকার শুরু করার আগে নিজের কুণ্ডলী ভালো করে দেখে নেবেন:",
+  },
+  pa: {
+    title_mangal: "ਮਾਂਗਲਿਕ ਦੋਸ਼ ਰਿਪੋਰਟ",
+    born: "ਜਨਮ",
+    at: "ਸਮਾਂ",
+    generated: "ਤਿਆਰ",
+    ascendant: "ਲਗਨ",
+    section_diagnostic: "ਵਿਸ਼ਲੇਸ਼ਣ",
+    section_cancellation: "ਦੋਸ਼ ਦਾ ਪਰਿਹਾਰ",
+    section_marriage: "ਵਿਆਹ ਉੱਤੇ ਪ੍ਰਭਾਵ",
+    section_remedies: "ਸੁਝਾਏ ਗਏ ਉਪਾਅ",
+    mars_sign: "ਮੰਗਲ ਦੀ ਰਾਸ਼ੀ",
+    mars_nakshatra: "ਮੰਗਲ ਦਾ ਨਛੱਤਰ",
+    mars_houses: "ਮੰਗਲ ਦੇ ਭਾਵ",
+    pada: "ਪਦ",
+    diagnosis: "ਨਿਦਾਨ",
+    cancellation_intro: "ਸ਼ਾਸਤਰੀ ਨਿਯਮਾਂ ਅਨੁਸਾਰ ਹੇਠ ਲਿਖੇ ਕਾਰਨਾਂ ਨਾਲ ਦੋਸ਼ ਦਾ ਪਰਿਹਾਰ ਹੁੰਦਾ ਹੈ:",
+    remedies_intro: "ਮਾਂਗਲਿਕ ਦੋਸ਼ ਲਈ ਆਮ ਤੌਰ 'ਤੇ ਸੁਝਾਏ ਜਾਂਦੇ ਰਵਾਇਤੀ ਉਪਾਅ ਹੇਠਾਂ ਦਿੱਤੇ ਗਏ ਹਨ। ਕੋਈ ਵੀ ਉਪਾਅ ਅਪਣਾਉਣ ਤੋਂ ਪਹਿਲਾਂ ਆਪਣੀ ਕੁੰਡਲੀ ਚੰਗੀ ਤਰ੍ਹਾਂ ਜਾਂਚ ਲਓ:",
   },
 };
 
@@ -407,9 +429,26 @@ const REMEDIES: Record<string, Record<string, string[]>> = {
     ],
     none: ["মঙ্গল-সংক্রান্ত বিশেষ প্রতিকারের দরকার নেই। নিয়মিত আধ্যাত্মিক অভ্যাস চালিয়ে যান।"],
   },
+  pa: {
+    purn: [
+      "ਰੋਜ਼ ਹਨੂਮਾਨ ਚਾਲੀਸਾ ਦਾ ਪਾਠ ਕਰੋ, ਖ਼ਾਸ ਤੌਰ 'ਤੇ ਮੰਗਲਵਾਰ ਨੂੰ।",
+      "ਹਰ ਮੰਗਲਵਾਰ ਨੂੰ ਹਨੂਮਾਨ ਮੰਦਰ ਜਾ ਕੇ ਲਾਲ ਫੁੱਲ ਅਤੇ ਸੰਧੂਰ ਚੜ੍ਹਾਓ।",
+      "ਮੰਗਲਵਾਰ ਨੂੰ ਮਸਰ ਦੀ ਦਾਲ, ਗੁੜ ਜਾਂ ਲਾਲ ਕੱਪੜੇ ਦਾ ਦਾਨ ਕਰੋ।",
+      "ਮੰਗਲਵਾਰ ਦਾ ਵਰਤ ਰੱਖੋ; ਉਸ ਦਿਨ ਸਿਰਫ਼ ਫਲ ਅਤੇ ਦੁੱਧ ਲਓ।",
+      "ਮੰਗਲਵਾਰ ਨੂੰ ਘਰ ਵਿੱਚ ਹਨੂਮਾਨ ਜੀ ਦੇ ਸਾਹਮਣੇ ਦੀਵਾ ਜਗਾ ਕੇ 'ਓਮ ਅੰ ਅੰਗਾਰਕਾਯ ਨਮਃ' ਦਾ 108 ਵਾਰ ਜਪ ਕਰੋ ਅਤੇ ਸੁਖੀ ਵਿਆਹੁਤਾ ਜੀਵਨ ਲਈ ਪ੍ਰਾਰਥਨਾ ਕਰੋ; ਪਰੰਪਰਾ ਵਿੱਚ ਕੁੰਭ ਵਿਆਹ (ਪਿੱਪਲ ਜਾਂ ਕੁੰਭ ਨਾਲ ਪ੍ਰਤੀਕ ਰੂਪ ਵਿਆਹ) ਦਾ ਵੀ ਜ਼ਿਕਰ ਮਿਲਦਾ ਹੈ।",
+      "ਮੂੰਗਾ ਰਤਨ ਕੁੰਡਲੀ ਦੀ ਜਾਂਚ ਤੋਂ ਬਾਅਦ ਹੀ ਪਹਿਨੋ; ਇਹ ਹਰ ਕਿਸੇ ਲਈ ਢੁਕਵਾਂ ਨਹੀਂ ਹੁੰਦਾ।",
+    ],
+    mild: [
+      "ਮੰਗਲਵਾਰ ਨੂੰ ਹਨੂਮਾਨ ਚਾਲੀਸਾ ਦਾ ਪਾਠ ਕਰੋ।",
+      "ਮੰਗਲਵਾਰ ਨੂੰ ਮਸਰ ਦੀ ਦਾਲ ਜਾਂ ਗੁੜ ਦਾ ਦਾਨ ਕਰੋ।",
+      "ਨਿਯਮ ਨਾਲ ਹਨੂਮਾਨ ਮੰਦਰ ਜਾਓ।",
+      "ਮੰਗਲਵਾਰ ਨੂੰ ਹਨੂਮਾਨ ਜੀ ਦੇ ਸਾਹਮਣੇ ਸਰ੍ਹੋਂ ਦੇ ਤੇਲ ਦਾ ਦੀਵਾ ਜਗਾਓ।",
+    ],
+    none: ["ਮੰਗਲ ਨਾਲ ਜੁੜੇ ਖ਼ਾਸ ਉਪਾਵਾਂ ਦੀ ਲੋੜ ਨਹੀਂ ਹੈ। ਆਪਣਾ ਨਿਯਮਤ ਅਧਿਆਤਮਕ ਅਭਿਆਸ ਜਾਰੀ ਰੱਖੋ।"],
+  },
 };
 
-/** Status, diagnosis and marriage prose for te / ta / kn / ml / gu / bn (written from the Hindi). */
+/** Status, diagnosis and marriage prose for te / ta / kn / ml / gu / bn / pa (written from the Hindi). */
 interface SouthMangalProse {
   badge: { none: string; cancelled: string; purn: string; mild: string };
   severity: { purn: string; mild: string; none: string };
@@ -528,6 +567,23 @@ const SOUTH_PROSE: Record<string, SouthMangalProse> = {
         "অল্প মাঙ্গলিক দোষের প্রভাব সীমিত, তবু কুণ্ডলী মিলনের সময় একে মাথায় রাখা উচিত। জীবনসঙ্গীর কুণ্ডলীও এর সঙ্গে মিলিয়ে দেখে নেবেন।",
     },
   },
+  pa: {
+    badge: { none: "ਮਾਂਗਲਿਕ ਦੋਸ਼ ਨਹੀਂ", cancelled: "ਮਾਂਗਲਿਕ ਦੋਸ਼ (ਪਰਿਹਾਰ ਸਮੇਤ)", purn: "ਪੂਰਨ ਮਾਂਗਲਿਕ ਦੋਸ਼", mild: "ਹਲਕਾ ਮਾਂਗਲਿਕ ਦੋਸ਼" },
+    severity: { purn: "ਪੂਰਨ", mild: "ਹਲਕਾ", none: "ਕੋਈ ਨਹੀਂ" },
+    fromLagna: (hs) => `ਲਗਨ ਤੋਂ ${hs}`,
+    fromMoon: (hs) => `ਚੰਦਰਮਾ ਤੋਂ ${hs}`,
+    diagnosisNone: "ਮੰਗਲ ਦੋਸ਼ ਵਾਲੇ ਭਾਵਾਂ (1, 4, 7, 8, 12) ਵਿੱਚ ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਮਾਂਗਲਿਕ ਦੋਸ਼ ਨਹੀਂ ਹੈ।",
+    diagnosis: (sign, houses, sev) => `ਮੰਗਲ ${sign} ਰਾਸ਼ੀ ਵਿੱਚ ਹੈ (ਭਾਵ: ${houses})। ਇਹ ਮਾਂਗਲਿਕ ਦੋਸ਼ ਦਾ ${sev} ਰੂਪ ਹੈ।`,
+    marriage: {
+      none: "ਵਿਆਹ ਦੇ ਪੱਖ ਤੋਂ ਮਾਂਗਲਿਕ ਦੋਸ਼ ਨਾਲ ਜੁੜੀ ਕੋਈ ਰੁਕਾਵਟ ਨਹੀਂ ਹੈ। ਕੁੰਡਲੀ ਮਿਲਾਨ ਆਮ ਵਾਂਗ ਕੀਤਾ ਜਾ ਸਕਦਾ ਹੈ।",
+      cancelled:
+        "ਭਾਵੇਂ ਮਾਂਗਲਿਕ ਦੋਸ਼ ਮੌਜੂਦ ਹੈ, ਪਰ ਸ਼ਾਸਤਰੀ ਪਰਿਹਾਰ ਲਾਗੂ ਹੋਣ ਕਾਰਨ ਇਸ ਦਾ ਪ੍ਰਭਾਵ ਘੱਟ ਜਾਂਦਾ ਹੈ। ਕੁੰਡਲੀ ਮਿਲਾਨ ਵਿੱਚ ਆਮ ਤੌਰ 'ਤੇ ਇਸ ਨੂੰ ਵੱਡੀ ਰੁਕਾਵਟ ਨਹੀਂ ਮੰਨਿਆ ਜਾਂਦਾ।",
+      purn:
+        "ਪੂਰਨ ਮਾਂਗਲਿਕ ਦੋਸ਼ ਵਿਆਹੁਤਾ ਸੰਬੰਧਾਂ ਵਿੱਚ ਕੁਝ ਚੁਣੌਤੀਆਂ ਲਿਆ ਸਕਦਾ ਹੈ। ਪਰੰਪਰਾ ਅਨੁਸਾਰ ਜੀਵਨ ਸਾਥੀ ਦੀ ਕੁੰਡਲੀ ਵਿੱਚ ਵੀ ਮਾਂਗਲਿਕ ਦੋਸ਼ (ਜਾਂ ਬਰਾਬਰ ਤੀਬਰਤਾ) ਹੋਵੇ ਤਾਂ ਪ੍ਰਭਾਵ ਸੰਤੁਲਿਤ ਹੋ ਜਾਂਦਾ ਹੈ। ਦੋਹਾਂ ਕੁੰਡਲੀਆਂ ਦੀ ਧਿਆਨ ਨਾਲ ਜਾਂਚ ਅਤੇ ਢੁਕਵਾਂ ਮਿਲਾਨ ਮਹੱਤਵਪੂਰਨ ਹੈ।",
+      mild:
+        "ਹਲਕੇ ਮਾਂਗਲਿਕ ਦੋਸ਼ ਦਾ ਪ੍ਰਭਾਵ ਸੀਮਤ ਹੁੰਦਾ ਹੈ, ਪਰ ਕੁੰਡਲੀ ਮਿਲਾਨ ਵੇਲੇ ਇਸ ਨੂੰ ਧਿਆਨ ਵਿੱਚ ਰੱਖਣਾ ਠੀਕ ਹੈ। ਜੀਵਨ ਸਾਥੀ ਦੀ ਕੁੰਡਲੀ ਵੀ ਇਸ ਨਾਲ ਮਿਲਾ ਕੇ ਜਾਂਚ ਲਓ।",
+    },
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -535,13 +591,13 @@ const SOUTH_PROSE: Record<string, SouthMangalProse> = {
 // ---------------------------------------------------------------------------
 
 function pickLocale(loc: string | undefined): string {
-  return loc && LABELS[loc] ? loc : "en";
+  return loc && own(LABELS, loc) ? loc : "en";
 }
 
 function label(loc: string, key: string): string {
   const m = LABELS[pickLocale(loc)] ?? LABELS.en ?? {};
   const en = LABELS.en ?? {};
-  return m[key] ?? en[key] ?? "";
+  return own(m, key) ?? own(en, key) ?? "";
 }
 
 /** CSS class for the cover status badge. */
@@ -598,7 +654,7 @@ function severityLabel(loc: string, status: string | undefined): string {
  */
 function formatGenerated(iso?: string): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = parseTimestamp(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(
@@ -700,7 +756,7 @@ function marriageImplicationsText(loc: string, d: MangalDoshaData): string {
 /** Remedies for the given status (falls back to "mild" then English). */
 function mangalRemediesList(loc: string, status: string | undefined): string[] {
   const m = REMEDIES[pickLocale(loc)] ?? REMEDIES.en ?? {};
-  return m[status ?? ""] ?? m.mild ?? REMEDIES.en?.mild ?? [];
+  return own(m, status) ?? m.mild ?? REMEDIES.en?.mild ?? [];
 }
 
 // ---------------------------------------------------------------------------
@@ -744,6 +800,7 @@ const EXTRA_CSS = `
  * ready to convert to PDF.
  */
 export function renderMangalDoshaHtml(data: MangalDoshaData, branding?: Branding): string {
+  data = withoutNullItems({ ...data, Locale: safeLocale(data.Locale) });
   const loc = data.Locale ?? "";
   const b = resolveBranding(data.Branding, branding);
   const subject = data.Subject ?? {};
@@ -765,7 +822,13 @@ export function renderMangalDoshaHtml(data: MangalDoshaData, branding?: Branding
 </section>`;
 
   // --- Diagnostic block ----------------------------------------------------
-  const housesText = formatHouses(loc, data.HousesOccupied) || "—";
+  // The API lists only the houses that cause the dosha, so without one there is nothing to show in that row.
+  const housesText = formatHouses(loc, data.HousesOccupied);
+  const housesRow = housesText
+    ? `<dt>${esc(label(loc, "mars_houses"))}</dt>
+    <dd>${esc(housesText)}</dd>
+    `
+    : "";
   const diagnostic = `<h2>${esc(label(loc, "section_diagnostic"))}</h2>
 <div class="diagnostic">
   <dl>
@@ -773,9 +836,7 @@ export function renderMangalDoshaHtml(data: MangalDoshaData, branding?: Branding
     <dd>${esc(mars.sign)} (${esc(mars.dms_within)})</dd>
     <dt>${esc(label(loc, "mars_nakshatra"))}</dt>
     <dd>${esc(mars.nakshatra)}, ${esc(label(loc, "pada"))} ${esc(mars.pada)}</dd>
-    <dt>${esc(label(loc, "mars_houses"))}</dt>
-    <dd>${esc(housesText)}</dd>
-    <dt>${esc(label(loc, "diagnosis"))}</dt>
+    ${housesRow}<dt>${esc(label(loc, "diagnosis"))}</dt>
     <dd>${esc(diagnosisText(loc, data))}</dd>
   </dl>
 </div>`;

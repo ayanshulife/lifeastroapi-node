@@ -9,7 +9,20 @@
  * and splices its output into the document body.
  */
 
-import { esc, escBody, resolveBranding, type Branding, type RawBranding } from "../shared.js";
+import {
+  esc,
+  escAttr,
+  escBody,
+  firstNonEmpty,
+  resolveBranding,
+  DEFAULT_PRIMARY,
+  DEFAULT_SECONDARY,
+  type Branding,
+  type RawBranding,
+  listOf,
+  listText,
+} from "../shared.js";
+import { darkenToContrast, parseColor, seeThrough, tintOnWhite, toHex, type Rgb } from "../colors.js";
 import {
   northIndianChartSvg,
   planetLabelsFor,
@@ -17,12 +30,12 @@ import {
   PLANET_COLORS,
   type ChartPlanet,
 } from "./northIndianChart.js";
-import { INDIC_FONT_STACK_ATTR, PART_PREFIX_RE, SOUTH_SIGN_INDEX, southPlanetToEn } from "../locales.js";
+import { own, PRINT_MARGIN_FONT_STACK_ATTR, PART_PREFIX_RE, SOUTH_SIGN_INDEX, southPlanetToEn } from "../locales.js";
 import { planetGlyph } from "./planetGlyphs.js";
 
 /**
  * "Graha Sthiti" planet-cards grid — each graha as a card with its glyph
- * image, name, sign and nakshatra. Mirrors the benchmark's image-rich planet
+ * image, name, sign and nakshatra. An image-rich planet
  * page. `planets` is data.Planets (PascalCase name + placement.*).
  */
 export function renderGrahaSthiti(
@@ -69,7 +82,7 @@ const SIGN_INDEX: Record<string, number> = {
   // Malayalam (= Go vedic.RashiML): the Malayalam month-style names.
   "മേടം": 0, "ഇടവം": 1, "മിഥുനം": 2, "കർക്കടകം": 3, "ചിങ്ങം": 4, "കന്നി": 5,
   "തുലാം": 6, "വൃശ്ചികം": 7, "ധനു": 8, "മകരം": 9, "കുംഭം": 10, "മീനം": 11,
-  // Telugu / Tamil / Kannada / Malayalam / Gujarati / Bengali (= Go vedic.RashiTE / TA / KN / ML / GU / BN)
+  // Telugu / Tamil / Kannada / Malayalam / Gujarati / Bengali / Punjabi (= Go vedic.RashiTE / TA / KN / ML / GU / BN / PA)
   ...SOUTH_SIGN_INDEX,
 };
 
@@ -79,6 +92,8 @@ const PLANET_NAME_TO_EN: Record<string, string> = {
   "सूर्य": "Sun", "चंद्र": "Moon", "चन्द्र": "Moon", "मंगल": "Mars", "बुध": "Mercury",
   "गुरु": "Jupiter", "बृहस्पति": "Jupiter", "शुक्र": "Venus", "शनि": "Saturn",
   "राहु": "Rahu", "केतु": "Ketu",
+  // Marathi (= Go vedic.PlanetMR), where they differ from Hindi
+  "मंगळ": "Mars", "बृहस्पती": "Jupiter", "शनी": "Saturn", "राहू": "Rahu", "केतू": "Ketu",
 };
 
 /** Build ChartPlanet[] from {name, house} rows, labelled for the locale. */
@@ -88,10 +103,10 @@ function chartPlanets(rows: { name?: string; house?: number; retro?: boolean }[]
   for (const r of rows) {
     const raw = r.name ?? "";
     // Normalise to the English key whether the JSON gave EN, Devanagari or te/ta/kn/ml.
-    const key = PLANET_LABELS_EN[raw] ? raw : PLANET_NAME_TO_EN[raw] ?? (southPlanetToEn(raw) || raw);
-    const lbl = labels[key];
+    const key = own(PLANET_LABELS_EN, raw) ? raw : own(PLANET_NAME_TO_EN, raw) ?? (southPlanetToEn(raw) || raw);
+    const lbl = own(labels, key);
     if (!lbl || !r.house) continue;
-    out.push({ label: lbl, house: r.house, retro: r.retro, color: PLANET_COLORS[key] });
+    out.push({ label: lbl, house: r.house, retro: r.retro, color: own(PLANET_COLORS, key) });
   }
   return out;
 }
@@ -108,7 +123,7 @@ export function renderNorthChart(
   accent: string,
   size = 210,
 ): string {
-  const idx = SIGN_INDEX[lagnaSign ?? ""];
+  const idx = own(SIGN_INDEX, lagnaSign ?? "");
   if (idx === undefined) return "";
   return northIndianChartSvg({
     lagnaSignIndex: idx,
@@ -117,6 +132,101 @@ export function renderNorthChart(
     size,
     accent,
   });
+}
+
+// ── Brand palette ───────────────────────────────────────────────────────────
+
+/** The brand's colours as Brihad prints them. A field without a brand colour keeps the saffron design. */
+export interface BrihadPalette {
+  /** Headings, banners, table heads, contents, header and footer text. */
+  primary?: Rgb;
+  /** Gold details: heading underline, number discs, stars. */
+  accent: Rgb;
+  /** Small muted text. */
+  muted: Rgb;
+}
+
+// Brihad prints small text in the brand colour on tinted cards and white text on it, so it asks for more than
+// 4.5:1 against white: that leaves 4.5:1 on the darkest tint.
+const BRIHAD_CONTRAST = 5.2;
+
+function sameColor(a: Rgb | undefined, hex: string): boolean {
+  return !!a && toHex(a) === hex;
+}
+
+/**
+ * The palette for the caller's or the report's brand colours, or `undefined` for the saffron design. The API puts
+ * its default colours into every report, so those are no brand: not in the report, and not when the caller passes
+ * that same pair on (as with `resolveBranding(report.Branding)`).
+ */
+export function brihadPalette(raw?: RawBranding, override?: Branding): BrihadPalette | undefined {
+  const resolved = resolveBranding(raw, override);
+  const callerPrimary = parseColor(firstNonEmpty(override?.primaryColor));
+  const callerSecondary = parseColor(firstNonEmpty(override?.secondaryColor));
+  const defaultPair = sameColor(callerPrimary, DEFAULT_PRIMARY) && sameColor(callerSecondary, DEFAULT_SECONDARY);
+  const brand = (value: string, fromCaller: boolean, fallback: string): Rgb | undefined => {
+    const rgb = parseColor(value);
+    if (!rgb || ((!fromCaller || defaultPair) && sameColor(rgb, fallback))) return undefined;
+    return darkenToContrast(rgb, BRIHAD_CONTRAST);
+  };
+  const primary = brand(resolved.primaryColor, !!callerPrimary, DEFAULT_PRIMARY);
+  const secondary = brand(resolved.secondaryColor, !!callerSecondary, DEFAULT_SECONDARY);
+  const accent = secondary ?? primary;
+  if (!accent) return undefined;
+  return { primary, accent, muted: secondary ?? (parseColor(DEFAULT_SECONDARY) as Rgb) };
+}
+
+/** The CSS that puts the palette over the saffron design; "" without one. */
+export function brihadPaletteCss(palette: BrihadPalette | undefined): string {
+  if (!palette) return "";
+  const { primary, accent, muted } = palette;
+  const a = toHex(accent);
+  let css = `
+:root {
+  --as-amber:${a}; --as-olive:${a}; --as-lamber:${a}; --as-slate:${a};
+  --brand-secondary:${toHex(muted)};
+}`;
+  if (!primary) return css;
+  const p = toHex(primary);
+  const zebra = toHex(tintOnWhite(primary, 5));
+  const card = toHex(tintOnWhite(primary, 3));
+  const rule = toHex(tintOnWhite(primary, 25));
+  css += `
+:root {
+  --brand-primary:${p};
+  --as-teal:${p}; --as-green:${p}; --as-dorange:${p}; --as-blue:${p}; --as-lteal:${p};
+  --as-salmon:${p}; --as-gold:${p}; --as-tab:${p};
+  --as-zebra:${zebra}; --as-cardbg:${card}; --as-ink:#1a1a1a;
+}
+.yoga-block .shloka, .prediction-block h3 { color: ${p}; }
+.prediction-block { background: ${card}; border-left-color: ${p}; }
+.mudda-guidance { background: ${zebra}; }
+.mudda-head { border-bottom-color: ${rule}; }
+h3.merged-sub { border-top-color: ${rule}; }
+.toc-row .toc-page { color: ${p} !important; }`;
+  return css;
+}
+
+/**
+ * With a watermark, every light fill becomes see-through (the same colour on white paper), so the watermark
+ * behind the content still shows under rows and cards.
+ */
+export function brihadWatermarkCss(branding: { watermarkText: string }, palette: BrihadPalette | undefined): string {
+  if (!branding.watermarkText) return "";
+  const brand = palette?.primary;
+  const fill = (hex: string): string => seeThrough(parseColor(hex) as Rgb);
+  const zebra = brand ? seeThrough(tintOnWhite(brand, 5)) : fill("#fcf3e3");
+  const card = brand ? seeThrough(tintOnWhite(brand, 3)) : fill("#fffaf0");
+  return `
+.section table tbody tr:nth-child(odd) td { background: ${zebra}; }
+.section table tbody tr:nth-child(even) td, .graha-card { background: transparent; box-shadow: none; }
+.planet-block, .house-block, .remedy-block, .dasha-block.upcoming { background: ${fill("#fafafa")}; }
+.yoga-block, .mudda-period { background: ${card}; }
+.mudda-guidance { background: ${brand ? zebra : fill("#fff7e8")}; }
+.prediction-block { background: ${brand ? card : fill("#f5f3ff")}; }
+.dasha-block:not(.upcoming), .dosha-block.cancelled { background: ${fill("#f0fdf4")}; }
+.dosha-block:not(.cancelled):not(.mild) { background: ${fill("#fef2f2")}; }
+.dosha-block.mild { background: ${fill("#fefce8")}; }`;
 }
 
 // ── Running header / footer (Puppeteer margin-box templates) ────────────────
@@ -198,7 +308,7 @@ const TOC_PALETTE = [
 
 /**
  * Build the विषय-सूची / Table-of-Contents section HTML from measured entries.
- * Page numbers are color-coded (rotating palette) like the benchmark. The TOC
+ * Page numbers are color-coded (rotating palette). The TOC
  * is itself a `.section` (starts on its own page right after the cover).
  */
 export function buildBrihadToc(entries: { title: string; page: number }[], heading: string): string {
@@ -225,32 +335,39 @@ ${rows}
 }
 
 /** Running header: minimal page number (left) + company wordmark (right). */
-export function brihadHeaderTemplate(branding?: Branding | RawBranding): string {
-  const b = resolveBranding(branding as RawBranding);
-  const company = esc(b.companyName) || "LifeAstro";
+export function brihadHeaderTemplate(report?: RawBranding, override?: Branding): string {
+  const b = resolveBranding(report, override);
+  const company = escAttr(b.companyName) || "LifeAstro";
+  const palette = brihadPalette(report, override);
+  const ink = palette?.primary ? toHex(palette.primary) : "#9e2b25";
+  const star = palette ? toHex(palette.accent) : "#c25e10";
+  const rule = palette?.primary ? toHex(tintOnWhite(palette.primary, 25)) : "#e3d9c0";
   // Clean, ornamental page number — a gold ✦ + purple number (no heavy box),
   // matching the header/footer star motif. Right: gold ✦ + purple wordmark.
-  return `<div style="width:100%;font-family:${INDIC_FONT_STACK_ATTR};-webkit-print-color-adjust:exact;padding:8mm 14mm 0;">
-  <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:0.35mm solid #e3d9c0;padding-bottom:2mm;">
-    <div style="color:#9e2b25;font-size:12px;font-weight:bold;letter-spacing:.5px;">
-      <span style="color:#c25e10;">✦</span>&nbsp;<span class="pageNumber"></span>
+  return `<div style="width:100%;font-family:${PRINT_MARGIN_FONT_STACK_ATTR};-webkit-print-color-adjust:exact;padding:8mm 14mm 0;">
+  <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:0.35mm solid ${rule};padding-bottom:2mm;">
+    <div style="color:${ink};font-size:12px;font-weight:bold;letter-spacing:.5px;">
+      <span style="color:${star};">✦</span>&nbsp;<span class="pageNumber"></span>
     </div>
-    <div style="color:#9e2b25;font-weight:bold;font-size:13px;letter-spacing:.4px;">
-      <span style="color:#c25e10;">✦</span> ${company}
+    <div style="color:${ink};font-weight:bold;font-size:13px;letter-spacing:.4px;">
+      <span style="color:${star};">✦</span> ${company}
     </div>
   </div>
 </div>`;
 }
 
 /** Running footer: colorful dotted squares flanking the website / footer text. */
-export function brihadFooterTemplate(branding?: Branding | RawBranding): string {
-  const b = resolveBranding(branding as RawBranding);
-  const txt = esc(b.footerText) || "www.lifeastroapi.com";
+export function brihadFooterTemplate(report?: RawBranding, override?: Branding): string {
+  const b = resolveBranding(report, override);
+  const txt = escAttr(b.footerText) || "www.lifeastroapi.com";
+  const palette = brihadPalette(report, override);
+  const ink = palette?.primary ? toHex(palette.primary) : "#9e2b25";
+  const accent = palette ? toHex(palette.accent) : "#c25e10";
   // LifeAstro footer motif: a gold ✦ diamond flourish on each side of the
-  // url (purple text) — not the benchmark's colored-square trio.
-  const star = `<span style="color:#c25e10;font-size:10px;">✦</span><span style="color:#9e2b25;font-size:7px;">✦</span>`;
-  return `<div style="width:100%;font-family:${INDIC_FONT_STACK_ATTR};-webkit-print-color-adjust:exact;
-              text-align:center;font-size:9px;color:#9e2b25;padding-bottom:5mm;">
+  // url (purple text).
+  const star = `<span style="color:${accent};font-size:10px;">✦</span><span style="color:${ink};font-size:7px;">✦</span>`;
+  return `<div style="width:100%;font-family:${PRINT_MARGIN_FONT_STACK_ATTR};-webkit-print-color-adjust:exact;
+              text-align:center;font-size:9px;color:${ink};padding-bottom:5mm;">
   ${star}<span style="margin:0 5mm;letter-spacing:.3px;">${txt}</span>${star}
 </div>`;
 }
@@ -412,7 +529,7 @@ function renderAvakahada(label: L, a?: BrihadAvakahada | null): string {
     .map(([k, v]) => `<tr><td><strong>${esc(label(k))}</strong></td><td>${esc(v)}</td></tr>`)
     .join("\n");
   if (!body) return "";
-  return `<section class="section">
+  return `<section class="section short-section">
 <h2>${esc(label("section_avakahada"))}</h2>
 <table><tbody>${body}</tbody></table>
 </section>`;
@@ -430,7 +547,7 @@ function renderPanchang(label: L, p?: BrihadPanchang | null): string {
     .map(([k, v]) => `<tr><td><strong>${esc(label(k))}</strong></td><td>${esc(v)}</td></tr>`)
     .join("\n");
   if (!body) return "";
-  return `<section class="section">
+  return `<section class="section compact-section">
 <h2>${esc(label("section_panchang"))}</h2>
 <p>${esc(label("panchang_intro"))}</p>
 <table><tbody>${body}</tbody></table>
@@ -438,7 +555,7 @@ function renderPanchang(label: L, p?: BrihadPanchang | null): string {
 }
 
 function renderGems(label: L, g?: BrihadGems | null): string {
-  const stones = g?.stones ?? [];
+  const stones = listOf(g?.stones);
   if (!stones.length) return "";
   const rows = stones
     .map(
@@ -480,7 +597,7 @@ function renderChalit(label: L, c?: BrihadChalit | null): string {
   const hrows = c.houses
     .map((h) => `<tr><td>${esc(h.house)}</td><td>${esc(h.begin_sign)} ${esc(h.begin_dms)}</td><td>${esc(h.madhya_sign)} ${esc(h.madhya_dms)}</td></tr>`)
     .join("\n");
-  const prows = (c.planets ?? [])
+  const prows = listOf(c.planets)
     .map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.rashi_house)}</td><td>${esc(p.chalit_house)}</td><td>${p.shifted ? "✓" : ""}</td></tr>`)
     .join("\n");
   return `<section class="section">
@@ -497,8 +614,8 @@ function renderKP(label: L, k?: BrihadKP | null): string {
   const cuspRows = k.cusps
     .map((c) => `<tr><td>${esc(c.house)}</td><td>${esc(c.sign)} ${esc(c.dms)}</td><td>${esc(c.star_lord)}</td><td>${esc(c.sub_lord)}</td><td>${esc(c.sub_sub_lord)}</td></tr>`)
     .join("\n");
-  const sigRows = (k.planet_significators ?? [])
-    .map((s) => `<tr><td>${esc(s.key)}</td><td>${(s.values ?? []).join(", ")}</td></tr>`)
+  const sigRows = listOf(k.planet_significators)
+    .map((s) => `<tr><td>${esc(s.key)}</td><td>${esc(listText(s.values))}</td></tr>`)
     .join("\n");
   const rp = k.ruling_planets ?? {};
   const rpRows = Object.keys(rp)
@@ -516,10 +633,10 @@ ${rpRows ? `<h3>${esc(label("kp_ruling_planets"))}</h3>${table([label("kp_rp_rol
 
 function renderJaimini(label: L, j?: BrihadJaimini | null): string {
   if (!j) return "";
-  const ckRows = (j.charakarakas ?? [])
+  const ckRows = listOf(j.charakarakas)
     .map((c) => `<tr><td>${esc(c.karaka)}</td><td>${esc(c.planet)}</td></tr>`)
     .join("\n");
-  const arRows = (j.arudha_padas ?? [])
+  const arRows = listOf(j.arudha_padas)
     .map((a) => `<tr><td>${esc(a.label)} (${esc(a.name)})</td><td>${esc(a.sign)}</td><td>${esc(a.house)}</td></tr>`)
     .join("\n");
   if (!ckRows && !arRows) return "";
@@ -533,7 +650,7 @@ ${arRows ? `<h3>${esc(label("jaimini_arudha"))}</h3>${table([label("jaimini_pada
 
 function renderIshta(label: L, i: BrihadIshtaDevata | null | undefined, locale = "en"): string {
   if (!i || !i.deity) return "";
-  return `<section class="section">
+  return `<section class="section${i.body ? "" : " short-section"}">
 <h2>${esc(label("section_ishta"))}</h2>
 <p>${esc(label("ishta_intro"))}</p>
 <p><strong>${esc(label("ishta_deity"))}:</strong> ${esc(i.deity)}<br>
@@ -543,6 +660,9 @@ ${i.body ? `<p>${escBody(i.body, locale)}</p>` : ""}
 </section>`;
 }
 
+/** The API translates these two in every language but English, where it sends the code. */
+const TEMPORAL_RELATIONS: Record<string, string> = { TempFriend: "Temporary friend", TempEnemy: "Temporary enemy" };
+
 function renderMaitri(label: L, m?: BrihadMaitri | null): string {
   if (!m || !Array.isArray(m.order) || m.order.length === 0) return "";
   const order = m.order;
@@ -550,11 +670,11 @@ function renderMaitri(label: L, m?: BrihadMaitri | null): string {
     if (!Array.isArray(rows) || rows.length === 0) return "";
     const head = `<tr><th></th>${order.map((o) => `<th>${esc(o)}</th>`).join("")}</tr>`;
     const body = rows
-      .map((r) => `<tr><td><strong>${esc(r.planet)}</strong></td>${order.map((o) => `<td>${esc((r.relations ?? {})[o])}</td>`).join("")}</tr>`)
+      .map((r) => `<tr><td><strong>${esc(r.planet)}</strong></td>${order.map((o) => { const v = own(r.relations ?? {}, o); return `<td>${esc(own(TEMPORAL_RELATIONS, v) ?? v)}</td>`; }).join("")}</tr>`)
       .join("\n");
     return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
   };
-  return `<section class="section">
+  return `<section class="section maitri-section">
 <h2>${esc(label("section_maitri"))}</h2>
 <p>${esc(label("maitri_intro"))}</p>
 <h3>${esc(label("maitri_naisargik"))}</h3>${tbl(m.naisargik)}
@@ -577,14 +697,14 @@ ${table([label("planet"), label("avastha_baladi"), label("avastha_jagradadi"), l
 
 function renderLalKitab(label: L, lk?: BrihadLalKitab | null): string {
   if (!lk) return "";
-  const planetRows = (lk.planets ?? [])
+  const planetRows = listOf(lk.planets)
     .map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.house)}</td><td>${esc(p.sign)}</td></tr>`)
     .join("\n");
-  const rinRows = (lk.rins ?? [])
+  const rinRows = listOf(lk.rins)
     .map((r) => `<tr><td>${esc(r.name)}</td><td>${yesNo(label, r.present)}</td></tr>`)
     .join("\n");
   if (!planetRows && !rinRows) return "";
-  return `<section class="section">
+  return `<section class="section lalkitab-section">
 <h2>${esc(label("section_lalkitab"))}</h2>
 <p>${esc(label("lalkitab_intro"))}</p>
 ${planetRows ? `<h3>${esc(label("lalkitab_planets"))}</h3>${table([label("planet"), label("house"), label("sign")], [planetRows])}` : ""}
@@ -627,7 +747,7 @@ ${table(
 function renderAshtakavarga(label: L, a?: BrihadAshtakavarga | null): string {
   if (!a || !Array.isArray(a.sav) || a.sav.length === 0) return "";
   const savCells = a.sav.map((n) => `<td>${esc(n)}</td>`).join("");
-  const prastarRows = (a.prastar ?? [])
+  const prastarRows = listOf(a.prastar)
     .map((p) => `<tr><td>${esc(p.planet)}</td><td>${esc(p.total)}</td></tr>`)
     .join("\n");
   return `<section class="section">
@@ -644,10 +764,10 @@ function renderVarshaphal(label: L, years: BrihadVarshaphalYear[] | undefined, l
   if (!Array.isArray(years) || years.length === 0) return "";
   const blocks = years
     .map((y) => {
-      const sahamRows = (y.sahams ?? [])
+      const sahamRows = listOf(y.sahams)
         .map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.sign)} ${esc(s.dms)}</td><td>${esc(s.lord)}</td></tr>`)
         .join("\n");
-      const pvRows = (y.panchavargeeya ?? [])
+      const pvRows = listOf(y.panchavargeeya)
         .map((p) => `<tr><td>${esc(p.planet)}</td><td>${esc((p.vishwa ?? 0).toFixed(2))}</td></tr>`)
         .join("\n");
       return `<h3>${esc(label("varshaphal_year"))} ${esc(y.year)}</h3>
@@ -668,13 +788,13 @@ ${blocks}
 /**
  * Month-wise Mudda-Dasha timeline — the dated, actionable annual horoscope for
  * the running year. Each period is a card with a date range, a one-line
- * summary, life-area lines, and a do / avoid / remedy box (benchmark-style).
+ * summary, life-area lines, and a do / avoid / remedy box.
  */
 function renderMuddaTimeline(label: L, t: BrihadMuddaTimeline | null | undefined, locale = "en"): string {
   if (!t || !Array.isArray(t.periods) || t.periods.length === 0) return "";
   const cards = t.periods
     .map((p) => {
-      const areas = (p.areas ?? [])
+      const areas = listOf(p.areas)
         .filter((a) => a.text)
         .map(
           (a) =>
@@ -703,16 +823,16 @@ ${cards}
 
 function renderRajyoga(label: L, r?: BrihadRajyogaPower | null): string {
   if (!r) return "";
-  const skRows = (r.swarnim_kaal ?? [])
+  const skRows = listOf(r.swarnim_kaal)
     .map((p) => `<tr><td>${esc(p.lord)}</td><td>${esc(p.start)}</td><td>${esc(p.end)}</td></tr>`)
     .join("\n");
-  return `<section class="section">
+  return `<section class="section${listOf(r.swarnim_kaal).length <= 2 ? " short-section" : ""}">
 <h2>${esc(label("section_rajyoga"))}</h2>
 <div class="rajyoga-power">
 <div class="rajyoga-pct">${esc(r.percent)}%</div>
 <div class="rajyoga-label">${esc(label("rajyoga_strength"))}</div>
 </div>
-<p>${esc(label("rajyoga_planets"))}: ${(r.planets ?? []).join(", ")}</p>
+<p>${esc(label("rajyoga_planets"))}: ${esc(listText(r.planets))}</p>
 ${skRows ? `<h3>${esc(label("rajyoga_swarnim"))}</h3>${table([label("planet"), label("rajyoga_from"), label("rajyoga_to")], [skRows])}` : ""}
 </section>`;
 }
@@ -740,7 +860,7 @@ export function renderBrihadDeepSections(label: L, d: BrihadDeepData, locale = "
   out.push(renderVarshaphal(label, d.varshaphal, locale));
   out.push(renderMuddaTimeline(label, d.mudda_timeline, locale));
   // Corpus-backed narrative chapters (the bulk of the pages).
-  for (const ch of d.narrative_chapters ?? []) {
+  for (const ch of listOf(d.narrative_chapters)) {
     // vistrit_bhavishya is rendered at the FRONT of the document (the opening
     // life reading), so skip it here to avoid a duplicate.
     if (ch.key === "vistrit_bhavishya") continue;

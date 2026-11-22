@@ -8,7 +8,8 @@
  * self-contained HTML document ready to convert to PDF (see `htmlToPdf`).
  */
 
-import { INDIC_FONT_STACK } from "./locales.js";
+import { printableColor } from "./colors.js";
+import { INDIC_FONT_STACK, own } from "./locales.js";
 
 /** Branding overrides supplied by the SDK caller (camelCase, all optional). */
 export interface Branding {
@@ -45,11 +46,12 @@ export interface ResolvedBranding {
   watermarkText: string;
 }
 
-const DEFAULT_PRIMARY = "#1a1a1a";
-const DEFAULT_SECONDARY = "#666666";
+export const DEFAULT_PRIMARY = "#1a1a1a";
+export const DEFAULT_SECONDARY = "#666666";
 const DEFAULT_FOOTER = "Generated using LifeAstroAPI";
 
-function firstNonEmpty(...vals: Array<string | undefined>): string {
+/** The first value with something in it; only whitespace counts as not set. */
+export function firstNonEmpty(...vals: Array<string | undefined>): string {
   for (const v of vals) if (typeof v === "string" && v.trim() !== "") return v;
   return "";
 }
@@ -82,8 +84,8 @@ function safeColor(value: string, fallback: string): string {
 }
 
 // `logoUrl` is rendered into `<img src>` and fetched by Chromium at PDF time.
-// Allow only safe schemes — http(s), `data:image/...`, and relative /
-// protocol-relative URLs — and drop anything else (`javascript:`, `file:`,
+// Allow only safe schemes — http(s), `data:image/...`, and relative URLs (a
+// protocol-relative one becomes https) — and drop anything else (`javascript:`, `file:`,
 // `blob:`, `data:text/html`, …) by returning "" so the logo is simply omitted.
 // NOTE: this does NOT prevent SSRF to an internal host over http(s); when
 // rendering PDFs server-side from untrusted branding, run Puppeteer with
@@ -91,8 +93,10 @@ function safeColor(value: string, fallback: string): string {
 function safeUrl(value: string): string {
   const v = value.trim();
   if (v === "") return "";
+  // The PDF is printed from about:blank, where "//cdn/logo.png" has no scheme to borrow.
+  if (v.startsWith("//")) return `https:${v}`;
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(v);
-  if (!scheme) return v; // relative ("/logo.png") or protocol-relative ("//cdn/logo.png")
+  if (!scheme) return v; // relative ("/logo.png")
   const s = (scheme[1] as string).toLowerCase();
   if (s === "http" || s === "https") return v;
   if (/^data:image\//i.test(v)) return v;
@@ -171,14 +175,16 @@ export function cleanNarrative(text: string, locale = "en"): string {
   // Several filler variants all pivot on "तीन स्तर(ों/ां)" (three levels) and
   // run to a closing aphorism. Strip from the sentence that opens the filler
   // up to that close.
-  s = s.replace(
+  // Each pattern below needs its pivot words; without them the scan is quadratic on long text, so skip it.
+  const hindiFiller = /तीन\s*स्तर/.test(s);
+  if (hindiFiller) s = s.replace(
     /(?:वैदिक\s*ज्योतिष|यह\s*कुंडली|यह\s*स्थिति|शास्त्र)[^।]*?तीन\s*स्तर(?:ों|ां)[\s\S]*?(?:शास्त्र\s*है।|शास्त्र\s*आहे\.?|दिशा\s*देने[^।]*।)/g,
     "",
   );
   // Also drop a standalone "(जन्म, दशा और गोचर,) इन तीन स्तरों पर ... ।" clause.
-  s = s.replace(/[^।]*इन\s*तीन\s*स्तर(?:ों|ां)[\s\S]*?देख[^।]*।/g, "");
+  if (hindiFiller) s = s.replace(/[^।]*इन\s*तीन\s*स्तर(?:ों|ां)[\s\S]*?देख[^।]*।/g, "");
   // English filler ("In Vedic astrology ... three levels ... about guidance.")
-  s = s.replace(
+  if (s.includes("three levels")) s = s.replace(
     /(In Vedic astrology[^.]*three levels[\s\S]*?(?:guidance\.|direction to life\.))/g,
     "",
   );
@@ -201,13 +207,13 @@ export function cleanNarrative(text: string, locale = "en"): string {
       .replace(/जातकाचे/g, "तुमचे")
       .replace(/जातकाचा/g, "तुमचा")
       .replace(/जातक/g, "तुम्ही");
-  } else if (locale === "te" || locale === "ta" || locale === "kn" || locale === "ml" || locale === "gu" || locale === "bn") {
+  } else if (locale === "te" || locale === "ta" || locale === "kn" || locale === "ml" || locale === "gu" || locale === "bn" || locale === "pa") {
     // Deliberately no rewrite. te/ta are already second person at the source
     // (మీరు / நீங்கள், gate-clean). Kannada rows still read third person, but
     // in agglutinative Kannada/Telugu/Tamil the person is carried by the verb
     // ending, so swapping the noun (ಜಾತಕ → ನೀವು) would leave broken grammar;
     // the fix belongs in the corpus. Malayalam is agglutinative too (ml rows
-    // are written in നിങ്ങൾ at the source; gu rows in આપ; bn rows in আপনি). The English rules below must not
+    // are written in നിങ്ങൾ at the source; gu rows in આપ; bn rows in আপনি; pa rows in ਤੁਸੀਂ). The English rules below must not
     // run on this prose either.
   } else {
     s = s
@@ -275,9 +281,13 @@ h2 {
   border-bottom: 2px solid var(--brand-primary);
   padding-bottom: 2mm;
   font-size: 16pt;
-  margin-top: 8mm;
+  margin-top: 6mm;
+  padding-top: 2mm;
 }
-h3 { font-size: 12pt; margin: 6mm 0 2mm; }
+h3 { font-size: 12pt; margin: 4mm 0 2mm; padding-top: 2mm; }
+/* The padding keeps tall Indic glyph tops inside the heading's own box: at a page break they used to print
+   at the foot of the page before. A heading also never ends a page. */
+h2, h3 { page-break-after: avoid; }
 p { margin: 2mm 0; }
 table { width: 100%; border-collapse: collapse; margin: 4mm 0; }
 th, td { text-align: left; padding: 2mm 3mm; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
@@ -313,17 +323,68 @@ footer {
    :where() keeps the specificity of a plain "body" rule, so a report's own
    body line-height (Brihad sets 1.8) still wins. */
 :where(html:lang(te), html:lang(ta), html:lang(kn), html:lang(ml)) body { line-height: 1.6; }
-:where(html:lang(hi), html:lang(mr), html:lang(te), html:lang(ta), html:lang(kn), html:lang(ml)) * { letter-spacing: normal !important; }
+:where(html:lang(hi), html:lang(mr), html:lang(te), html:lang(ta), html:lang(kn), html:lang(ml), html:lang(gu), html:lang(bn), html:lang(pa)) * { letter-spacing: normal !important; }
 `;
+
+/** The value when it is a list, else an empty one: a malformed report loses that block, not the whole PDF. */
+export function listOf<T>(value: T[] | null | undefined): T[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/**
+ * The report without a null inside any list, which would stop the render. A null among plain values becomes ""
+ * (it prints the same and the places of the others hold); any other null item is dropped. The caller's object is
+ * never edited, and a report without such a null comes back as it is.
+ */
+export function withoutNullItems<T>(value: T, depth = 0): T {
+  if (typeof value !== "object" || value === null || depth > 32) return value;
+  if (Array.isArray(value)) {
+    const list = value as unknown[];
+    let items = list;
+    if (list.some((x) => x === null || x === undefined)) {
+      const present = list.filter((x) => x !== null && x !== undefined);
+      const plain = present.length > 0 && !present.some((x) => typeof x === "object");
+      items = plain ? list.map((x) => x ?? "") : present;
+    }
+    const out = items.map((x) => withoutNullItems(x, depth + 1));
+    return (items !== list || out.some((x, i) => x !== items[i]) ? out : list) as unknown as T;
+  }
+  const record = value as Record<string, unknown>;
+  let copy: Record<string, unknown> | undefined;
+  for (const key of Object.keys(record)) {
+    const next = withoutNullItems(record[key], depth + 1);
+    if (next !== record[key]) {
+      copy ??= { ...record };
+      copy[key] = next;
+    }
+  }
+  return (copy ?? record) as T;
+}
+
+/** A list joined for print; a lone value as it is, so a malformed report cannot stop the PDF. */
+export function listText(value: unknown): string {
+  if (Array.isArray(value)) return value.join(", ");
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+/** Watermark size in points: up to 80, smaller for a long word or a long line, so it is not cut at the page edge. */
+function watermarkSize(text: string): number {
+  const t = text.trim();
+  let longestWord = 1;
+  for (const word of t.split(/\s+/)) longestWord = Math.max(longestWord, Array.from(word).length);
+  const total = Math.max(1, Array.from(t).length);
+  return Math.max(10, Math.min(80, Math.floor(620 / longestWord), Math.floor(Math.sqrt(80000 / total))));
+}
 
 function watermarkCss(b: ResolvedBranding): string {
   if (!b.watermarkText) return "";
   return `
 body::before {
   content: "${cssString(b.watermarkText)}";
-  position: fixed; top: 50%; left: 50%;
-  transform: translate(-50%, -50%) rotate(-30deg);
-  font-size: 80pt; color: rgba(0,0,0,0.06); font-weight: 700;
+  position: fixed; top: 50%; left: 5%; right: 5%;
+  transform: translateY(-50%) rotate(-30deg);
+  text-align: center; line-height: 1.2; overflow-wrap: anywhere;
+  font-size: ${watermarkSize(b.watermarkText)}pt; color: rgba(0,0,0,0.06); font-weight: 700;
   pointer-events: none; z-index: 0;
 }`;
 }
@@ -342,29 +403,27 @@ function footerCss(b: ResolvedBranding): string {
     content: "${cssString(b.footerText)}";
     font-family: ${INDIC_FONT_STACK};
     font-size: 8pt;
-    color: ${cssColor(b.secondaryColor)};
+    color: ${printableColor(b.secondaryColor, DEFAULT_SECONDARY)};
   }
 }`;
 }
 
-/** A colour safe to inline into CSS; anything unexpected falls back to grey. */
-function cssColor(value: string): string {
-  return /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|rgba?\([0-9.,%\s]+\)|hsla?\([0-9.,%\sdeg]+\))$/.test(value.trim())
-    ? value.trim()
-    : "#666666";
+/** HTML-escape a value that must stay as written, such as a URL or the caller's branding text (no humanizing). */
+export function escAttr(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => ESC[c] as string);
 }
 
 /** The logo + company-name block for a cover page. */
 export function coverBrandingHtml(b: ResolvedBranding): string {
   let html = "";
-  if (b.logoUrl) html += `<img src="${esc(b.logoUrl)}" alt="" class="logo">`;
-  if (b.companyName) html += `<div class="company">${esc(b.companyName)}</div>`;
+  if (b.logoUrl) html += `<img src="${escAttr(b.logoUrl)}" alt="" class="logo">`;
+  if (b.companyName) html += `<div class="company">${escAttr(b.companyName)}</div>`;
   return html;
 }
 
 /** The footer line shown after the content on screen (print uses footerCss). */
 export function footerHtml(b: ResolvedBranding): string {
-  return b.footerText ? `<footer>${esc(b.footerText)}</footer>` : "";
+  return b.footerText ? `<footer>${escAttr(b.footerText)}</footer>` : "";
 }
 
 export interface LayoutOptions {
@@ -381,6 +440,11 @@ export interface LayoutOptions {
   pageFooter?: boolean;
 }
 
+/** CSS without its comments: those are notes for maintainers, not for the customer's HTML. */
+function stripCssComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
 /**
  * Wrap a report body in a complete, self-contained HTML document: head with
  * brand CSS variables, the shared skeleton, watermark, and any report-specific
@@ -394,11 +458,11 @@ export function layoutDocument(opts: LayoutOptions): string {
 <meta charset="utf-8">
 <title>${esc(title)}</title>
 <style>
-:root { --brand-primary: ${esc(branding.primaryColor)}; --brand-secondary: ${esc(branding.secondaryColor)}; }
-${BASE_CSS}
+:root { --brand-primary: ${printableColor(branding.primaryColor, DEFAULT_PRIMARY)}; --brand-secondary: ${printableColor(branding.secondaryColor, DEFAULT_SECONDARY)}; }
+${stripCssComments(BASE_CSS)}
 ${watermarkCss(branding)}
 ${pageFooter ? footerCss(branding) : ""}
-${extraCss}
+${stripCssComments(extraCss)}
 </style>
 </head>
 <body>
@@ -439,13 +503,24 @@ export function narrativeSectionsHtml(
     .join("\n");
 }
 
+/** A report's locale, unless it names something every object has ("toString"): that is not a language. */
+export function safeLocale(value: string | undefined): string | undefined {
+  return typeof value === "string" && value in Object.prototype ? "en" : value;
+}
+
+const TIMESTAMP_WITHOUT_ZONE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?$/;
+
+/** Read an ISO timestamp; one without a zone is UTC, so the output never depends on the machine's zone. */
+export function parseTimestamp(iso: string): Date {
+  return new Date(TIMESTAMP_WITHOUT_ZONE.test(iso) ? `${iso.replace(/[t ]/, "T")}Z` : iso);
+}
+
 /** Pick a localized label from a per-locale map, falling back to English. */
 export function makeLabeler(
   labels: Record<string, Record<string, string>>,
   locale: string | undefined,
 ): (key: string) => string {
-  const loc = locale && labels[locale] ? locale : "en";
-  const table = labels[loc] ?? labels.en ?? {};
+  const table = own(labels, locale) ?? labels.en ?? {};
   const fallback = labels.en ?? {};
-  return (key: string) => table[key] ?? fallback[key] ?? "";
+  return (key: string) => own(table, key) ?? own(fallback, key) ?? "";
 }

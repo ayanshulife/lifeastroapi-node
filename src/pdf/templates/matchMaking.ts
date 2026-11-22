@@ -25,7 +25,12 @@ import {
   makeLabeler,
   layoutDocument,
   type Branding,
+  safeLocale,
+  parseTimestamp,
+  listOf,
+  withoutNullItems,
 } from "../shared.js";
+import { own } from "../locales.js";
 
 /**
  * Per-person header info (name, birth, moon nakshatra). Keys are snake_case as
@@ -145,7 +150,7 @@ export const LABELS: Record<string, Record<string, string>> = {
     title_match: "कुंडली मिलान — मिलान पात्रता",
     born: "जन्म",
     generated: "तैयार",
-    section_ashtakoota: "अष्टकूट — 8 गुण मिलान",
+    section_ashtakoota: "अष्टकूट — 36 गुण मिलान",
     section_doshas: "दोष",
     section_final: "अंतिम निष्कर्ष",
     koota: "कूट",
@@ -162,7 +167,7 @@ export const LABELS: Record<string, Record<string, string>> = {
     title_match: "कुंडली जुळवणी — मिलन पात्रता",
     born: "जन्म",
     generated: "तयार",
-    section_ashtakoota: "अष्टकूट — 8 गुण जुळवणी",
+    section_ashtakoota: "अष्टकूट — 36 गुण जुळवणी",
     section_doshas: "दोष",
     section_final: "अंतिम निष्कर्ष",
     koota: "कूट",
@@ -247,7 +252,7 @@ export const LABELS: Record<string, Record<string, string>> = {
     title_match: "કુંડળી મેળાપ: વિવાહ પાત્રતા",
     born: "જન્મ",
     generated: "તૈયાર",
-    section_ashtakoota: "અષ્ટકૂટ: 8 ગુણ મેળાપ",
+    section_ashtakoota: "અષ્ટકૂટ: 36 ગુણ મેળાપ",
     section_doshas: "દોષ",
     section_final: "અંતિમ નિષ્કર્ષ",
     koota: "કૂટ",
@@ -264,7 +269,7 @@ export const LABELS: Record<string, Record<string, string>> = {
     title_match: "কুণ্ডলী মিলন: যোটক বিচার",
     born: "জন্ম",
     generated: "তৈরি",
-    section_ashtakoota: "অষ্টকূট: 8 গুণের মিলন",
+    section_ashtakoota: "অষ্টকূট: 36 গুণের মিলন",
     section_doshas: "দোষ",
     section_final: "চূড়ান্ত সিদ্ধান্ত",
     koota: "কূট",
@@ -276,6 +281,23 @@ export const LABELS: Record<string, Record<string, string>> = {
     ashtakoota_verdict: "অষ্টকূটের সিদ্ধান্ত",
     mangal_dosha: "মাঙ্গলিক দোষ",
     nadi_dosha: "নাড়ী দোষ",
+  },
+  pa: {
+    title_match: "ਕੁੰਡਲੀ ਮਿਲਾਨ: ਮੇਲ ਦੀ ਯੋਗਤਾ",
+    born: "ਜਨਮ",
+    generated: "ਤਿਆਰ",
+    section_ashtakoota: "ਅਸ਼ਟਕੂਟ: 36 ਗੁਣਾਂ ਦਾ ਮਿਲਾਨ",
+    section_doshas: "ਦੋਸ਼",
+    section_final: "ਅੰਤਿਮ ਨਤੀਜਾ",
+    koota: "ਕੂਟ",
+    max: "ਵੱਧ ਤੋਂ ਵੱਧ",
+    score: "ਅੰਕ",
+    details: "ਵੇਰਵਾ",
+    total: "ਕੁੱਲ",
+    nakshatra: "ਨਛੱਤਰ",
+    ashtakoota_verdict: "ਅਸ਼ਟਕੂਟ ਦਾ ਨਤੀਜਾ",
+    mangal_dosha: "ਮਾਂਗਲਿਕ ਦੋਸ਼",
+    nadi_dosha: "ਨਾੜੀ ਦੋਸ਼",
   },
 };
 
@@ -293,9 +315,11 @@ export const VERDICT_LABELS: Record<string, Record<string, string>> = {
   ml: { poor: "കുറവ്", fair: "സാധാരണം", good: "നല്ലത്", excellent: "ഉത്തമം" },
   gu: { poor: "અલ્પ", fair: "સામાન્ય", good: "સારું", excellent: "ઉત્તમ" },
   bn: { poor: "অল্প", fair: "সাধারণ", good: "ভালো", excellent: "উত্তম" },
+  // pa: the same verdict words as the API (Go ashtaVerdictWords["pa"]).
+  pa: { poor: "ਪ੍ਰਤੀਕੂਲ", fair: "ਸਾਧਾਰਨ", good: "ਚੰਗਾ", excellent: "ਉੱਤਮ" },
 };
 
-/** Verdict, dosha and nadi prose for te / ta / kn / ml / gu / bn (written from the Hindi). */
+/** Verdict, dosha and nadi prose for te / ta / kn / ml / gu / bn / pa (written from the Hindi). */
 interface SouthMatchProse {
   verdict: { excellent: string; good: string; fair: string; poor: string };
   mangalNotComputed: string;
@@ -426,17 +450,36 @@ const SOUTH_MATCH: Record<string, SouthMatchProse> = {
     nadiExempted: (exc) => `নাড়ী দোষ আছে, তবে শাস্ত্রীয় ব্যতিক্রমের কারণে তা খণ্ডিত হয় (${exc})`,
     nadiHigh: (boy) => `নাড়ী দোষ: দুজনেরই একই নাড়ী (${boy})। শাস্ত্রমতে প্রতিকূল।`,
   },
+  pa: {
+    verdict: {
+      excellent: "ਉੱਤਮ ਮਿਲਾਨ: ਸਾਰੇ ਖੇਤਰਾਂ ਵਿੱਚ ਤਾਲਮੇਲ ਦੀ ਸੰਭਾਵਨਾ ਵੱਧ ਹੈ।",
+      good: "ਚੰਗਾ ਮਿਲਾਨ: ਵਿਆਹ ਲਈ ਅਨੁਕੂਲ ਯੋਗ।",
+      fair: "ਸਾਧਾਰਨ ਮਿਲਾਨ: ਕੁਝ ਕੂਟਾਂ ਵਿੱਚ ਕਮੀ ਹੈ, ਪਰ ਅੱਗੇ ਵਧਿਆ ਜਾ ਸਕਦਾ ਹੈ।",
+      poor: "ਘੱਟ ਮਿਲਾਨ: ਕਈ ਕੂਟਾਂ ਵਿੱਚ ਕਮੀ ਹੈ, ਸੋਚ-ਸਮਝ ਕੇ ਵਿਚਾਰ ਕਰਨਾ ਜ਼ਰੂਰੀ ਹੈ।",
+    },
+    mangalNotComputed: "ਮਾਂਗਲਿਕ ਦੋਸ਼ ਦੀ ਜਾਂਚ ਨਹੀਂ ਹੋਈ: ਜਨਮ ਸਥਾਨ (ਅਕਸ਼ਾਂਸ਼/ਦੇਸ਼ਾਂਤਰ) ਨਹੀਂ ਦਿੱਤਾ ਗਿਆ।",
+    mangalNone: "ਮਾਂਗਲਿਕ ਦੋਸ਼ ਨਹੀਂ ਹੈ।",
+    typePurn: "ਪੂਰਨ",
+    typeMild: "ਹਲਕਾ",
+    fromLagna: (hs) => `ਲਗਨ ਤੋਂ ${hs}`,
+    fromMoon: (hs) => `ਚੰਦਰਮਾ ਤੋਂ ${hs}`,
+    mangal: (type, houses) => `ਮਾਂਗਲਿਕ ਦੋਸ਼ (${type}), ਭਾਵ: ${houses}।`,
+    cancelled: " ਨਿਵਾਰਨ: ",
+    nadiNone: (boy, girl) => `ਨਾੜੀ ਦੋਸ਼ ਨਹੀਂ ਹੈ। (ਵਰ: ${boy}, ਲਾੜੀ: ${girl})`,
+    nadiExempted: (exc) => `ਨਾੜੀ ਦੋਸ਼ ਹੈ, ਪਰ ਸ਼ਾਸਤਰੀ ਛੋਟ ਕਾਰਨ ਇਸ ਦਾ ਨਿਵਾਰਨ ਹੋ ਜਾਂਦਾ ਹੈ (${exc})`,
+    nadiHigh: (boy) => `ਨਾੜੀ ਦੋਸ਼: ਦੋਹਾਂ ਦੀ ਨਾੜੀ ਇੱਕੋ ਹੈ (${boy})। ਸ਼ਾਸਤਰ ਅਨੁਸਾਰ ਪ੍ਰਤੀਕੂਲ।`,
+  },
 };
 
 /** Narrow a request locale to one we have labels for (fail-open to "en"). */
 function pickLocale(loc?: string): string {
-  return loc && LABELS[loc] ? loc : "en";
+  return loc && own(LABELS, loc) ? loc : "en";
 }
 
 function verdictLabel(loc: string | undefined, verdict: string | undefined): string {
   const v = verdict ?? "";
   const table = VERDICT_LABELS[pickLocale(loc)] ?? VERDICT_LABELS.en ?? {};
-  return table[v] ?? v;
+  return own(table, v) ?? v;
 }
 
 /**
@@ -494,7 +537,7 @@ function doshaSummary(loc: string | undefined, d: MatchMakingDosha): string {
     if (!d.Computed) return south.mangalNotComputed;
     if (!d.HasDosha) return south.mangalNone;
     const type = d.Type === "purn" ? south.typePurn : d.Type === "mild" ? south.typeMild : (d.Type ?? "");
-    const hs = d.HousesOccupied ?? [];
+    const hs = listOf(d.HousesOccupied);
     const lag = hs.filter((h) => h > 0).map(String);
     const moon = hs.filter((h) => h < 0).map((h) => String(-h));
     const parts: string[] = [];
@@ -530,7 +573,7 @@ function doshaSummary(loc: string | undefined, d: MatchMakingDosha): string {
   // milan encodes trigger houses as: positive = from the Lagna, negative
   // (its abs value) = from the Moon. Render that distinction instead of the
   // raw "[7 -2]" slice.
-  const hs = d.HousesOccupied ?? [];
+  const hs = listOf(d.HousesOccupied);
   const lagnaH = hs.filter((h) => h > 0).map(String);
   const moonH = hs.filter((h) => h < 0).map((h) => String(-h));
   const houseParts: string[] = [];
@@ -619,7 +662,7 @@ function matchVerdict(data: MatchMakingData): string {
  */
 function formatGenerated(iso?: string): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = parseTimestamp(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(
@@ -639,6 +682,7 @@ const EXTRA_CSS = `
 .cover .subject-col h2 { color: var(--brand-primary); border: none; font-size: 18pt; margin-bottom: 4mm; padding: 0; }
 .cover .subject-col .meta { color: var(--brand-secondary); font-size: 10pt; }
 .cover .vs { align-self: center; font-size: 24pt; color: var(--brand-secondary); padding: 0 8mm; }
+th.score { text-align: right; }
 td.score { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 tr.total td { background: #fafafa; font-weight: 700; border-top: 2px solid var(--brand-primary); border-bottom: none; }
 .verdict { margin-top: 6mm; padding: 5mm; border: 1px solid var(--brand-primary); border-radius: 3mm; background: #fafafa; }
@@ -661,6 +705,7 @@ tr.total td { background: #fafafa; font-weight: 700; border-top: 2px solid var(-
  *                 branding embedded in `data`)
  */
 export function renderMatchMakingHtml(data: MatchMakingData, branding?: Branding): string {
+  data = withoutNullItems({ ...data, Locale: safeLocale(data.Locale) });
   const resolved = resolveBranding(data.Branding, branding);
   const t = makeLabeler(LABELS, data.Locale);
 
@@ -713,8 +758,8 @@ export function renderMatchMakingHtml(data: MatchMakingData, branding?: Branding
   <thead>
     <tr>
       <th>${esc(t("koota"))}</th>
-      <th>${esc(t("max"))}</th>
-      <th>${esc(t("score"))}</th>
+      <th class="score">${esc(t("max"))}</th>
+      <th class="score">${esc(t("score"))}</th>
       <th>${esc(t("details"))}</th>
     </tr>
   </thead>

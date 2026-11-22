@@ -33,10 +33,16 @@ import { renderSadeSatiHtml } from "./templates/sadeSati.js";
 import { renderVarshaphalHtml } from "./templates/varshaphal.js";
 import { renderHoroscopeHtml } from "./templates/horoscope.js";
 import { renderMangalDoshaHtml } from "./templates/mangalDosha.js";
-import { htmlToPdf, measureTocEntries, tocPagesFromPdf, type HtmlToPdfOptions } from "./render.js";
-import { addPdfOutline, type OutlineItem } from "./outline.js";
-import type { Branding } from "./shared.js";
-import { PART_PREFIX_RE, TOC_HEADING } from "./locales.js";
+import {
+  htmlToPdf,
+  measureTocEntries,
+  mergeMargin,
+  tocPagesFromPdf,
+  type HtmlToPdfOptions,
+} from "./render.js";
+import { addPdfOutline, linkTargetPages, type OutlineItem } from "./outline.js";
+import type { Branding, RawBranding } from "./shared.js";
+import { own, PART_PREFIX_RE, TOC_HEADING } from "./locales.js";
 import {
   brihadHeaderTemplate,
   brihadFooterTemplate,
@@ -44,6 +50,7 @@ import {
   tagBrihadSectionsForToc,
   BRIHAD_PDF_MARGIN,
 } from "./templates/kundliBrihadSections.js";
+import { safeLocale } from "./shared.js";
 
 // ── Branding + HTML renderers: the same exports as `lifeastroapi/pdf-html` ──
 export * from "./html.js";
@@ -83,14 +90,14 @@ export const kundliBrihadPdf = async (
   data: Parameters<typeof renderKundliBrihadHtml>[0],
   opts?: ReportPdfOptions,
 ): Promise<Uint8Array> => {
-  const branding = opts?.branding ?? ((data as { Branding?: Branding }).Branding);
-  const margin = opts?.margin ?? BRIHAD_PDF_MARGIN;
+  // Header and footer resolve branding like the pages do: the caller's fields, unless blank, over the report's.
+  const report = (data as { Branding?: RawBranding }).Branding;
   const pdfOpts: HtmlToPdfOptions = {
     ...opts,
-    displayHeaderFooter: true,
-    headerTemplate: brihadHeaderTemplate(branding),
-    footerTemplate: brihadFooterTemplate(branding),
-    margin,
+    displayHeaderFooter: opts?.displayHeaderFooter ?? true,
+    headerTemplate: opts?.headerTemplate || brihadHeaderTemplate(report, opts?.branding),
+    footerTemplate: opts?.footerTemplate || brihadFooterTemplate(report, opts?.branding),
+    margin: mergeMargin(BRIHAD_PDF_MARGIN, opts?.margin),
   };
 
   const baseHtml = renderKundliBrihadHtml(data, opts?.branding);
@@ -108,20 +115,23 @@ export const kundliBrihadPdf = async (
     titles.map((t, i) => ({ title: t, page: i + 1 })),
     tocHeading,
   );
-  const withPlaceholder = insertTocAfterCover(tagged, placeholder);
+  // In pass 1 each marker is also a link, so the PDF itself says which page every section landed on.
+  const withPlaceholder = insertTocAfterCover(linkMarkers(tagged), placeholder);
 
   let pass1: Uint8Array;
   try {
     pass1 = await htmlToPdf(withPlaceholder, pdfOpts);
-  } catch {
+  } catch (cause) {
     // Rendering failed at pass 1 → nothing more to do.
-    throw new Error("kundliBrihadPdf: pass-1 render failed");
+    throw new Error("kundliBrihadPdf: pass-1 render failed", { cause });
   }
 
-  // Resolve exact section pages from the rendered PDF (reads real pagination).
+  // Resolve exact section pages from the rendered PDF (reads real pagination): from its links, else from its
+  // text with the optional pdfjs-dist.
   let entries: { title: string; page: number }[] = [];
   try {
-    const pageOf = await tocPagesFromPdf(pass1);
+    let pageOf = pagesFromLinks(pass1, titles.length);
+    if (Object.keys(pageOf).length < titles.length) pageOf = await tocPagesFromPdf(pass1);
     if (Object.keys(pageOf).length > 0) {
       entries = titles
         .map((t, i) => ({ title: t, page: pageOf[i] }))
@@ -131,8 +141,7 @@ export const kundliBrihadPdf = async (
     entries = [];
   }
 
-  // Fall back to the screen-DOM estimate if the PDF parse is unavailable
-  // (pdfjs-dist not installed).
+  // Fall back to the screen-DOM estimate if neither could be read.
   if (entries.length === 0) {
     try {
       entries = await measureTocEntries(withPlaceholder, 965, pdfOpts);
@@ -144,7 +153,8 @@ export const kundliBrihadPdf = async (
 
   // Pass 2: rebuild the TOC with exact page numbers and render final.
   const finalToc = buildBrihadToc(entries, tocHeading);
-  const finalHtml = insertTocAfterCover(tagged, finalToc);
+  // The locator markers did their job in pass 1; a no-break space keeps the same line box without the token.
+  const finalHtml = insertTocAfterCover(tagged.replace(/⟦T\d+⟧/g, "&nbsp;"), finalToc);
   const finalPdf = await htmlToPdf(finalHtml, pdfOpts);
 
   // Append a navigable PDF outline (bookmark sidebar) from the same resolved
@@ -179,8 +189,34 @@ function brihadOutlineLevel(title: string): number {
 
 /** Locale-aware TOC heading. */
 function pickTocHeading(data: unknown): string {
-  const loc = (data as { Locale?: string }).Locale ?? "en";
-  return TOC_HEADING[loc] ?? (TOC_HEADING.en as string);
+  const loc = safeLocale((data as { Locale?: string }).Locale) ?? "en";
+  return own(TOC_HEADING, loc) ?? (TOC_HEADING.en as string);
+}
+
+const MARKER_URL = "https://toc.lifeastroapi.invalid/T";
+
+/** Pass 1 only: every page-locator marker as a link. */
+function linkMarkers(html: string): string {
+  return html.replace(
+    /<span style="color:#fff;font-size:1px;">⟦T([0-9]+)⟧<\/span>/g,
+    (_m, i: string) =>
+      `<span style="color:#fff;font-size:1px;"><a href="${MARKER_URL}${i}" style="color:#fff;text-decoration:none;">⟦T${i}⟧</a></span>`,
+  );
+}
+
+/** Marker index → the page its link is on; {} when the PDF cannot be read. */
+function pagesFromLinks(pdf: Uint8Array, count: number): Record<number, number> {
+  const out: Record<number, number> = {};
+  try {
+    const pages = linkTargetPages(pdf);
+    for (let i = 0; i < count; i++) {
+      const page = pages.get(`${MARKER_URL}${i}`);
+      if (page !== undefined) out[i] = page;
+    }
+  } catch {
+    return {};
+  }
+  return out;
 }
 
 /** Insert a TOC section immediately after the cover section. */
