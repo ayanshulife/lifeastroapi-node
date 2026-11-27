@@ -545,6 +545,13 @@
   "shape": "numerology",
   "ns": "numerology",
   "method": "full",
+  "extras": [
+   {
+    "wire": "dob",
+    "type": "string",
+    "required": true
+   }
+  ],
   "desc": "Full numerology report (driver, conductor, soul, personality, destiny)."
  },
  {

@@ -87,8 +87,29 @@ export function errorFromResponse(
   const code = parsed?.code ?? httpStatusCode(status);
   const message = parsed?.message ?? `HTTP ${status}`;
   const requestId = parsed?.request_id;
-  const opts: LifeAstroErrorOptions = { code, status, requestId, body };
+  return build(status, message, { code, status, requestId, body }, retryAfter);
+}
 
+/**
+ * Error for a response whose body is not JSON: it did not come from the API (an HTML page from
+ * a proxy, firewall or CDN in between). Same class per status as {@link errorFromResponse},
+ * with code `non_json_response`.
+ * @internal
+ */
+export function nonJsonError(status: number, text: string, retryAfter?: number): LifeAstroError {
+  const snippet = text.replace(/\s+/g, " ").trim().slice(0, 120);
+  const message =
+    `The response did not come from the API as JSON (HTTP ${status}). ` +
+    `A proxy, firewall or CDN in between may have answered. Body starts: ${snippet}`;
+  return build(status, message, { code: "non_json_response", status, body: text }, retryAfter);
+}
+
+function build(
+  status: number,
+  message: string,
+  opts: LifeAstroErrorOptions,
+  retryAfter?: number,
+): LifeAstroError {
   switch (status) {
     case 400:
       return new BadRequestError(message, opts);

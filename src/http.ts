@@ -9,6 +9,7 @@
 import {
   LifeAstroConnectionError,
   errorFromResponse,
+  nonJsonError,
   type LifeAstroError,
 } from "./errors.js";
 import type { QueryParams, ResponseEnvelope } from "./types.js";
@@ -235,14 +236,18 @@ export async function performRequest<T>(
     }
 
     let body: unknown;
+    let nonJson = false;
     try {
       body = text ? JSON.parse(text) : undefined;
     } catch {
       body = text;
+      nonJson = true;
     }
 
     if (res.ok) {
       emit([config.onResponse, opts.onResponse], responseInfo(res, path));
+      // A 2xx that is not JSON is not an API answer (a proxy or captive page).
+      if (nonJson) throw nonJsonError(res.status, text);
       if (opts.raw) return body as T;
       const envelope = body as ResponseEnvelope<T> | undefined;
       // The API returns bare JSON today. A { data, meta } envelope is unwrapped
@@ -254,7 +259,9 @@ export async function performRequest<T>(
     }
 
     const retryAfter = parseRetryAfter(res);
-    lastError = errorFromResponse(res.status, body, retryAfter);
+    lastError = nonJson
+      ? nonJsonError(res.status, text, retryAfter)
+      : errorFromResponse(res.status, body, retryAfter);
     if (RETRYABLE_STATUS.has(res.status) && attempt < config.maxRetries) {
       await sleep(backoffMs(attempt, retryAfter), opts.signal);
       continue;

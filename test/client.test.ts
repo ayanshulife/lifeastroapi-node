@@ -548,9 +548,28 @@ describe("non-enveloped success bodies", () => {
     expect(await makeClient(fetch).request("/v1/raw")).toEqual({ foo: 1, bar: 2 });
   });
 
-  it("returns a non-JSON success body as the raw string", async () => {
+  it("raises non_json_response for a non-JSON success body", async () => {
     const { fetch } = mockFetch(() => ({ body: "plain text" }));
-    expect(await makeClient(fetch).request("/v1/text")).toBe("plain text");
+    await expect(makeClient(fetch).request("/v1/text")).rejects.toMatchObject({
+      code: "non_json_response",
+      status: 200,
+    });
+  });
+
+  it("raises non_json_response, class by status, for an HTML error page", async () => {
+    const { fetch } = mockFetch(() => ({ status: 403, body: "<html><body>Access denied</body></html>" }));
+    const err = await makeClient(fetch).request("/v1/x").catch((e) => e);
+    expect(err).toBeInstanceOf(PermissionError);
+    expect(err.code).toBe("non_json_response");
+    expect(err.message).toContain("HTTP 403");
+    expect(err.message).toContain("<html><body>Access denied");
+  });
+
+  it("trims the API key and rejects a whitespace-only key", async () => {
+    const { fetch, calls } = mockFetch(() => ({ body: {} }));
+    await new LifeAstro({ apiKey: " dv_live_test\n", fetch }).request("/v1/x");
+    expect(new Headers(calls[0]!.init?.headers).get("authorization")).toBe("Bearer dv_live_test");
+    expect(() => new LifeAstro({ apiKey: "  \n", fetch })).toThrow(/API key is required/);
   });
 });
 

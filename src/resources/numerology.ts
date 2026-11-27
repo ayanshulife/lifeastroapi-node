@@ -35,8 +35,8 @@ export class Numerology {
   }
 
   /** Full numerology report (driver, conductor, soul, personality, destiny). */
-  full<T = unknown>(input: Types.NumerologyInput = {}, opts?: RequestOptions): Promise<T> {
-    return this._c.request<T>("/v1/numerology/full", q.qNumerology(input), opts);
+  full<T = unknown>(input: Types.NumerologyInput & { dob: string }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/numerology/full", q.applyExtras(q.qNumerology(input), input, [["dob", "dob"]]), opts);
   }
 
   /** Compute the Personality number — derived from the consonants of the full name. */

@@ -28,6 +28,9 @@ Get an API key at **https://lifeastroapi.com/dashboard/keys**.
 
 ## Quick start
 
+The example uses `import` and top-level `await`: save it as a `.mjs` file, or set `"type": "module"` in your
+`package.json`.
+
 ```ts
 import { LifeAstro } from "lifeastroapi";
 
@@ -260,7 +263,8 @@ try {
   if (err instanceof PaymentRequiredError) {
     // 402 — out of credits / trial exhausted
   } else if (err instanceof RateLimitError) {
-    console.log(`retry after ${err.retryAfter}s`);
+    // retryAfter is undefined when the response carries no Retry-After (a daily limit, for example)
+    console.log(err.retryAfter === undefined ? "rate limited" : `retry after ${err.retryAfter}s`);
   } else if (err instanceof LifeAstroError) {
     console.error(err.code, err.status, err.message, err.requestId);
   }
@@ -271,6 +275,9 @@ Error classes: `BadRequestError` (400), `AuthenticationError` (401),
 `PaymentRequiredError` (402), `PermissionError` (403), `NotFoundError` (404),
 `RateLimitError` (429), `ServerError` (5xx), `LifeAstroConnectionError` (network/timeout).
 All extend `LifeAstroError`.
+
+A response that is not JSON (an HTML page from a proxy or firewall in between, for example) throws the error class
+for its status with code `non_json_response`; the message carries the HTTP status and the start of the body.
 
 ## Typing the response
 

@@ -51,7 +51,8 @@ function resolveConfig(options: LifeAstroOptions | string): ResolvedConfig {
   const opts: LifeAstroOptions = typeof options === "string" ? { apiKey: options } : (options ?? {});
   const envKey =
     typeof process !== "undefined" ? process.env?.LIFEASTRO_API_KEY : undefined;
-  const apiKey = opts.apiKey ?? envKey;
+  // Trim: a key read from a file or a quoted .env value often carries a space or newline.
+  const apiKey = (opts.apiKey ?? envKey)?.trim();
   if (!apiKey) {
     throw new Error(
       "LifeAstro: an API key is required. Pass { apiKey } or set LIFEASTRO_API_KEY. " +
