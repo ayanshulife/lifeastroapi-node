@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.0.0 (2026-11-27)
+
+This is the first stable release. From 1.0.0 on, a change that needs a code change on your side only comes with a
+new major version.
+
+New:
+
+- The API key is trimmed of spaces and line breaks around it, so a key read from a file or a quoted `.env` value
+  works as it is. A key that is only whitespace is reported as missing.
+- A reply that is not JSON did not come from the API: a proxy, firewall or CDN in between answered, usually with an
+  HTML page. It now throws the error class for its HTTP status with code `non_json_response`; the message gives the
+  status and the start of the body.
+- README: how to run the quick start as an ES module, `retryAfter` when the reply carries no `Retry-After`, and the
+  `non_json_response` error.
+
+Changes that may need a code change:
+
+- A 200 reply with a body that is not JSON now throws instead of returning the text.
+  Before: `const text = await client.request(path)` gave you the body as a string.
+  Now: `catch (err) { if (err instanceof LifeAstroError && err.code === "non_json_response") { /* err.body holds the text */ } }`
+- `numerology.full` requires `dob` in its types. The API always required it, so a call that worked keeps working;
+  TypeScript now reports a call without it.
+  Before: `client.numerology.full({ name: "Arjun Mehta" })` compiled and the API answered 400.
+  Now: `client.numerology.full({ dob: "1990-01-15", name: "Arjun Mehta" })`
+
 ## 0.14.0 (2026-11-22)
 
 PDF reports:

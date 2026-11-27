@@ -8,7 +8,7 @@
     "html": "tsx index.ts --html"
   },
   "dependencies": {
-    "lifeastroapi": "^0.3.0"
+    "lifeastroapi": "^1.0.0"
   },
   "devDependencies": {
     "tsx": "^4.19.0",
