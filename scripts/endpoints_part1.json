@@ -1638,6 +1638,12 @@
     "wire": "ref_date",
     "type": "string",
     "required": false
+   },
+   {
+    "name": "includeAllL1",
+    "wire": "include_all_l1",
+    "type": "boolean",
+    "required": false
    }
   ],
   "desc": "Zodiacal Releasing periods from the Lot of Fortune."
@@ -1659,9 +1665,21 @@
     "wire": "ref_date",
     "type": "string",
     "required": false
+   },
+   {
+    "name": "diurnal",
+    "wire": "diurnal",
+    "type": "boolean",
+    "required": false
+   },
+   {
+    "name": "includeAllMajors",
+    "wire": "include_all_majors",
+    "type": "boolean",
+    "required": false
    }
   ],
-  "desc": "Firdaria planetary periods (Persian time-lord cycle)."
+  "desc": "Firdaria planetary periods (Persian time-lord cycle). Day births start with the Sun, night births with the Moon: pass diurnal=false for a night birth."
  },
  {
   "path": "/v1/western/heliocentric/planets",

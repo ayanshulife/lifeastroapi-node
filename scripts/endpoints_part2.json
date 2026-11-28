@@ -640,6 +640,16 @@
     "wire": "lot_sign",
     "type": "string",
     "required": true
+   },
+   {
+    "wire": "include_all_l1",
+    "type": "boolean",
+    "required": false
+   },
+   {
+    "wire": "fortune_sign",
+    "type": "string",
+    "required": false
    }
   ],
   "desc": "Compute Zodiacal Releasing from the Lot of Spirit — indicates career and achievement periods."

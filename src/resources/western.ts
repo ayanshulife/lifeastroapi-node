@@ -521,13 +521,13 @@ class WesternZodiacalReleasing {
   constructor(private readonly _c: ClientCore) {}
 
   /** Zodiacal Releasing periods from the Lot of Fortune. */
-  fortune<T = unknown>(input: { birthDate: string; lotSign: string; refDate?: string }, opts?: RequestOptions): Promise<T> {
-    return this._c.request<T>("/v1/western/zodiacal-releasing/fortune", q.applyExtras(q.qNone(input), input, [["birthDate", "birth_date"], ["lotSign", "lot_sign"], ["refDate", "ref_date"]]), opts);
+  fortune<T = unknown>(input: { birthDate: string; lotSign: string; refDate?: string; includeAllL1?: boolean }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/western/zodiacal-releasing/fortune", q.applyExtras(q.qNone(input), input, [["birthDate", "birth_date"], ["lotSign", "lot_sign"], ["refDate", "ref_date"], ["includeAllL1", "include_all_l1"]]), opts);
   }
 
   /** Compute Zodiacal Releasing from the Lot of Spirit — indicates career and achievement periods. */
-  spirit<T = unknown>(input: { birthDate: string; refDate?: string; lotSign: string }, opts?: RequestOptions): Promise<T> {
-    return this._c.request<T>("/v1/western/zodiacal-releasing/spirit", q.applyExtras(q.qNone(input), input, [["birthDate", "birth_date"], ["refDate", "ref_date"], ["lotSign", "lot_sign"]]), opts);
+  spirit<T = unknown>(input: { birthDate: string; refDate?: string; lotSign: string; includeAllL1?: boolean; fortuneSign?: string }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/western/zodiacal-releasing/spirit", q.applyExtras(q.qNone(input), input, [["birthDate", "birth_date"], ["refDate", "ref_date"], ["lotSign", "lot_sign"], ["includeAllL1", "include_all_l1"], ["fortuneSign", "fortune_sign"]]), opts);
   }
 }
 
@@ -577,9 +577,9 @@ export class Western {
     this.zodiacalReleasing = new WesternZodiacalReleasing(_c);
   }
 
-  /** Firdaria planetary periods (Persian time-lord cycle). */
-  firdaria<T = unknown>(input: { birthDate: string; refDate?: string }, opts?: RequestOptions): Promise<T> {
-    return this._c.request<T>("/v1/western/firdaria", q.applyExtras(q.qNone(input), input, [["birthDate", "birth_date"], ["refDate", "ref_date"]]), opts);
+  /** Firdaria planetary periods (Persian time-lord cycle). Day births start with the Sun, night births with the Moon: pass diurnal=false for a night birth. */
+  firdaria<T = unknown>(input: { birthDate: string; refDate?: string; diurnal?: boolean; includeAllMajors?: boolean }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/western/firdaria", q.applyExtras(q.qNone(input), input, [["birthDate", "birth_date"], ["refDate", "ref_date"], ["diurnal", "diurnal"], ["includeAllMajors", "include_all_majors"]]), opts);
   }
 
   /** All planetary sign-change ingresses in a date range. */
