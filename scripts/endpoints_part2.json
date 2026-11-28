@@ -2684,7 +2684,7 @@
   "shape": "moment",
   "pathParams": [],
   "extras": [],
-  "desc": "Find auspicious Griha Pravesh (housewarming) muhurta windows in a date range — checks tithi, nakshatra, vara, Sun position, and lagna for the ceremony. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
+  "desc": "Find auspicious Griha Pravesh (housewarming) muhurta windows in a date range — checks tithi, nakshatra, vara, Sun position, and lagna for the ceremony. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
  },
  {
   "path": "/v1/muhurta/panchaka-rahita",
@@ -2725,13 +2725,20 @@
   "shape": "moment",
   "pathParams": [],
   "extras": [],
-  "desc": "Find auspicious Vyapar (business/trade) muhurta windows — suitable for starting a business, signing contracts, launching a product, or opening a shop. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
+  "desc": "Find auspicious Vyapar (business/trade) muhurta windows — suitable for starting a business, signing contracts, launching a product, or opening a shop. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
  },
  {
   "path": "/v1/muhurta/yatra",
   "shape": "moment",
   "pathParams": [],
-  "desc": "Find auspicious Yatra (travel/journey) muhurta windows — avoids Disha Shool (directional inauspiciousness), Rahu Kaal, Nak Shool, and favours Pushya/Hasta/Ashwini/Anuradha nakshatras for journeys. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
+  "desc": "Find auspicious Yatra (travel/journey) muhurta windows — avoids Disha Shool (directional inauspiciousness), Rahu Kaal, Nak Shool, and favours Pushya/Hasta/Ashwini/Anuradha nakshatras for journeys. `direction` (N, NE, E, SE, S, SW, W, NW; full names such as north are also accepted) is the direction of travel: when it is sent the weekday's Disha Shool is checked; without it there is no direction check. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`.",
+  "extras": [
+   {
+    "wire": "direction",
+    "type": "string",
+    "required": false
+   }
+  ]
  },
  {
   "path": "/v1/numerology/driver",
@@ -3349,5 +3356,201 @@
    }
   ],
   "desc": "Couple matching data in one call (60 credits), numbers identical to the separate routes: ashtakoota (every koota), navamsa_compat, mangal_dosha of both plus pair status, seventh_house facts of both (7th sign, occupants, 7th lord, Venus, Jupiter, D9 7th, D7 5th), and sade_sati windows of both for 10 years from from. include=kundli_facts adds both full charts. Ids only, no text: planets sun..ketu, sign_index 0-based (Aries=0), house 1-based whole-sign from the lagna, nakshatra index 0-based (Ashwini=0)."
+ },
+ {
+  "path": "/v1/dasha/ashtottari",
+  "shape": "birth",
+  "pathParams": [],
+  "method": "ashtottari",
+  "extras": [
+   {
+    "wire": "depth",
+    "type": "integer",
+    "required": false
+   },
+   {
+    "wire": "scheme",
+    "type": "integer",
+    "required": false
+   },
+   {
+    "wire": "antar_start",
+    "type": "string",
+    "required": false
+   }
+  ],
+  "desc": "Full Ashtottari dasha tree (10 credits): the 108-year cycle of 8 lords from the Moon's nakshatra at birth, with balance at birth and applicability (the Rahu and paksha conditions, information only). depth: 1 mahadashas (default), 2 with antardashas, 3 with pratyantardashas. scheme: 28 (default, with Abhijit) or 27. antarStart: `maha_lord` (default) or `next_lord`."
+ },
+ {
+  "path": "/v1/dasha/ashtottari/current",
+  "shape": "birth",
+  "pathParams": [],
+  "method": "ashtottariCurrent",
+  "extras": [
+   {
+    "wire": "at",
+    "type": "string",
+    "required": false
+   },
+   {
+    "wire": "scheme",
+    "type": "integer",
+    "required": false
+   },
+   {
+    "wire": "antar_start",
+    "type": "string",
+    "required": false
+   }
+  ],
+  "desc": "Ashtottari mahadasha and antardasha running at `at` (UTC, RFC 3339 or YYYY-MM-DD; now when left out) (10 credits). Same scheme and antarStart options as dasha.ashtottari; a moment outside the chart's 108 years is a 400 invalid_param."
+ },
+ {
+  "path": "/v1/chart/arudha-padas",
+  "shape": "birth",
+  "pathParams": [],
+  "method": "arudhaPadas",
+  "extras": [
+   {
+    "wire": "exception",
+    "type": "string",
+    "required": false
+   },
+   {
+    "wire": "scorpio_lord",
+    "type": "string",
+    "required": false
+   },
+   {
+    "wire": "aquarius_lord",
+    "type": "string",
+    "required": false
+   }
+  ],
+  "desc": "Arudha padas A1 to A12 with the working (10 credits): bhava sign, lord and its sign, count, exception_applied and the arudha sign and house (A1 is also AL, A12 also UL). exception: `parashari` (default) or `none`; scorpioLord: `mars` (default) or `ketu`; aquariusLord: `saturn` (default) or `rahu`. Display names follow `lang`; *_idx, *_id and status values stay the same in every language."
+ },
+ {
+  "path": "/v1/chart/upapada",
+  "shape": "birth",
+  "pathParams": [],
+  "method": "upapada",
+  "extras": [
+   {
+    "wire": "exception",
+    "type": "string",
+    "required": false
+   },
+   {
+    "wire": "scorpio_lord",
+    "type": "string",
+    "required": false
+   },
+   {
+    "wire": "aquarius_lord",
+    "type": "string",
+    "required": false
+   }
+  ],
+  "desc": "Upapada Lagna (UL, the arudha of the 12th house) (10 credits): the A12 working, the UL sign and house, its lord with sign, house and place from the UL, occupants, graha drishti and rashi drishti on it. Facts only, no judgement. Same options as chart.arudhaPadas. Display names follow `lang`; *_idx, *_id and status values stay the same in every language."
+ },
+ {
+  "path": "/v1/chart/argala",
+  "shape": "birth",
+  "pathParams": [],
+  "method": "argala",
+  "extras": [
+   {
+    "wire": "house",
+    "type": "integer",
+    "required": false
+   },
+   {
+    "wire": "include_eighth",
+    "type": "boolean",
+    "required": false
+   },
+   {
+    "wire": "node_reversal",
+    "type": "string",
+    "required": false
+   },
+   {
+    "wire": "vipareeta_min_malefics",
+    "type": "integer",
+    "required": false
+   }
+  ],
+  "desc": "Argala and virodha argala on every house, or on one `house` (1-12) (10 credits): argala from the 2nd, 4th, 11th and 5th, obstructed from the 12th, 10th, 3rd and 9th, each pair with its grahas and a status (none, unobstructed, prevails, obstructed, tied), plus vipareeta argala. includeEighth adds the 8th-place argala (default false); nodeReversal: `ketu` (default), `rahu_ketu` or `none`; vipareetaMinMalefics: malefics in the 3rd needed for vipareeta argala (default 3). Display names follow `lang`; *_idx, *_id and status values stay the same in every language."
+ },
+ {
+  "path": "/v1/muhurta/vahan",
+  "shape": "moment",
+  "pathParams": [],
+  "method": "vahan",
+  "extras": [],
+  "desc": "Score a proposed moment for buying a vehicle or its first use (20 credits): tithi, weekday, nakshatra, Rahu Kaal, Yamaganda, Durmuhurta and Bhadra. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibition for this purpose is Bhadra. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
+ },
+ {
+  "path": "/v1/muhurta/bhoomi-pujan",
+  "shape": "moment",
+  "pathParams": [],
+  "method": "bhoomiPujan",
+  "extras": [],
+  "desc": "Score a proposed moment for Bhoomi Pujan (ground-breaking, laying a foundation) (20 credits): tithi, weekday, nakshatra, solar month, Rahu Kaal, Yamaganda, Durmuhurta, Bhadra, paksha, Jupiter and Venus set, adhika masa. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibitions for this purpose are Bhadra, GuruShukraAsta and AdhikaMasa. result.direction (informational, never scored) gives rahu_mukha and start_digging for the solar month. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
+ },
+ {
+  "path": "/v1/muhurta/upanayan",
+  "shape": "moment",
+  "pathParams": [],
+  "method": "upanayan",
+  "extras": [],
+  "desc": "Score a proposed moment for the Upanayan (sacred thread) ceremony (20 credits): tithi, weekday, nakshatra, the Sun's course, part of the day, Jupiter and Venus set, Rahu Kaal, Yamaganda, Durmuhurta, Bhadra and adhika masa. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibitions for this purpose are GuruShukraAsta, AdhikaMasa, Ayana (Dakshinayana) and Bhadra. result.notes holds informational sentences (age by tradition, festival days) that never change the score. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
+ },
+ {
+  "path": "/v1/muhurta/annaprashan",
+  "shape": "moment",
+  "pathParams": [],
+  "method": "annaprashan",
+  "extras": [
+   {
+    "wire": "birth_date",
+    "type": "string",
+    "required": false
+   },
+   {
+    "wire": "sex",
+    "type": "string",
+    "required": false
+   }
+  ],
+  "desc": "Score a proposed moment for Annaprashan (a child's first solid food) (20 credits): tithi, weekday, nakshatra, paksha, Rahu Kaal, Yamaganda, Durmuhurta and Bhadra. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibition for this purpose is Bhadra. result.notes holds informational sentences (age by tradition, festival days) that never change the score. With birthDate (YYYY-MM-DD) and sex (`male` or `female`) a note gives the child's running month and the months tradition names. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
+ },
+ {
+  "path": "/v1/muhurta/vidyarambh",
+  "shape": "moment",
+  "pathParams": [],
+  "method": "vidyarambh",
+  "extras": [
+   {
+    "wire": "birth_date",
+    "type": "string",
+    "required": false
+   }
+  ],
+  "desc": "Score a proposed moment for Vidyarambh (a child's first letters) (20 credits): tithi, weekday, nakshatra, the Sun's course, Rahu Kaal, Yamaganda, Durmuhurta, Bhadra and adhika masa. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibitions for this purpose are AdhikaMasa and Bhadra. result.notes holds informational sentences (age by tradition, festival days) that never change the score. With birthDate (YYYY-MM-DD) a note gives the child's running year. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
+ },
+ {
+  "path": "/v1/muhurta/karnavedha",
+  "shape": "moment",
+  "pathParams": [],
+  "method": "karnavedha",
+  "extras": [
+   {
+    "wire": "birth_date",
+    "type": "string",
+    "required": false
+   }
+  ],
+  "desc": "Score a proposed moment for Karnavedha (ear piercing) (20 credits): tithi, weekday, nakshatra, the Sun's sign, Hari Shayana, Jupiter and Venus set, Rahu Kaal, Yamaganda, Durmuhurta, Bhadra and adhika masa. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibitions for this purpose are GuruShukraAsta, AdhikaMasa, HariShayana and Bhadra. result.notes holds informational sentences (age by tradition, festival days) that never change the score. With birthDate (YYYY-MM-DD) a note gives the child's running day, month and year. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
  }
 ]

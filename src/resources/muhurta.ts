@@ -9,9 +9,19 @@ import type { RequestOptions } from "../http.js";
 export class Muhurta {
   constructor(private readonly _c: ClientCore) {}
 
-  /** Best-scoring muhurta windows in a date range. `purpose` is `general` (default), `vivah`, `graha_pravesh` or `naamkaran`; `topN` (1-20, default 5) sets how many windows come back; `birthDate` (YYYY-MM-DD) weights the windows by the person's tara bala and chandra bala. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
-  bestTime<T = unknown>(input: Types.MuhurtaInput & { purpose?: string; topN?: number; birthDate?: string; ayanamsa?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
-    return this._c.request<T>("/v1/muhurta/best-time", q.applyExtras(q.qMuhurta(input), input, [["purpose", "purpose"], ["topN", "top_n"], ["birthDate", "birth_date"], ["ayanamsa", "ayanamsa"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  /** Score a proposed moment for Annaprashan (a child's first solid food) (20 credits): tithi, weekday, nakshatra, paksha, Rahu Kaal, Yamaganda, Durmuhurta and Bhadra. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibition for this purpose is Bhadra. result.notes holds informational sentences (age by tradition, festival days) that never change the score. With birthDate (YYYY-MM-DD) and sex (`male` or `female`) a note gives the child's running month and the months tradition names. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  annaprashan<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { birthDate?: string; sex?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/muhurta/annaprashan", q.applyExtras(q.qMoment(input), input, [["birthDate", "birth_date"], ["sex", "sex"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
+  /** Best-scoring muhurta windows in a date range. `purpose` is `general` (default), `vivah`, `graha_pravesh`, `naamkaran`, `vyapar`, `yatra`, `vahan` or `bhoomi_pujan`; each purpose uses the scorer of its own muhurta method, and moments under one of its classical prohibitions are never returned, so fewer windows (or none) can come back. `direction` (N, NE, E, SE, S, SW, W, NW) is the direction of travel, used only with purpose `yatra`. `topN` (1-20, default 5) sets how many windows come back; `birthDate` (YYYY-MM-DD) weights the windows by the person's tara bala and chandra bala. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  bestTime<T = unknown>(input: Types.MuhurtaInput & { purpose?: string; topN?: number; birthDate?: string; ayanamsa?: string; direction?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/muhurta/best-time", q.applyExtras(q.qMuhurta(input), input, [["purpose", "purpose"], ["topN", "top_n"], ["birthDate", "birth_date"], ["ayanamsa", "ayanamsa"], ["direction", "direction"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
+  /** Score a proposed moment for Bhoomi Pujan (ground-breaking, laying a foundation) (20 credits): tithi, weekday, nakshatra, solar month, Rahu Kaal, Yamaganda, Durmuhurta, Bhadra, paksha, Jupiter and Venus set, adhika masa. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibitions for this purpose are Bhadra, GuruShukraAsta and AdhikaMasa. result.direction (informational, never scored) gives rahu_mukha and start_digging for the solar month. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  bhoomiPujan<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/muhurta/bhoomi-pujan", q.applyExtras(q.qMoment(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
   /** Compute Chandra Bala — the Moon's strength relative to a person's natal Moon sign on a given date. */
@@ -19,12 +29,17 @@ export class Muhurta {
     return this._c.request<T>("/v1/muhurta/chandra-bala", q.applyExtras(q.qBirth(input), input, [["birthMoonSign", "birth_moon_sign"]]), opts);
   }
 
-  /** Find auspicious Griha Pravesh (housewarming) muhurta windows in a date range — checks tithi, nakshatra, vara, Sun position, and lagna for the ceremony. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  /** Find auspicious Griha Pravesh (housewarming) muhurta windows in a date range — checks tithi, nakshatra, vara, Sun position, and lagna for the ceremony. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
   grahaPravesh<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/muhurta/graha-pravesh", q.applyExtras(q.qMoment(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
-  /** Naamkaran (naming ceremony) muhurta windows. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  /** Score a proposed moment for Karnavedha (ear piercing) (20 credits): tithi, weekday, nakshatra, the Sun's sign, Hari Shayana, Jupiter and Venus set, Rahu Kaal, Yamaganda, Durmuhurta, Bhadra and adhika masa. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibitions for this purpose are GuruShukraAsta, AdhikaMasa, HariShayana and Bhadra. result.notes holds informational sentences (age by tradition, festival days) that never change the score. With birthDate (YYYY-MM-DD) a note gives the child's running day, month and year. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  karnavedha<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { birthDate?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/muhurta/karnavedha", q.applyExtras(q.qMoment(input), input, [["birthDate", "birth_date"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
+  /** Naamkaran (naming ceremony) muhurta windows. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
   naamkaran<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { birthDate: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/muhurta/naamkaran", q.applyExtras(q.qMoment(input), input, [["birthDate", "birth_date"], ["lang", "lang"], ["lang", "locale"]]), opts);
   }
@@ -49,18 +64,33 @@ export class Muhurta {
     return this._c.request<T>("/v1/muhurta/tara-bala", q.applyExtras(q.qBirth(input), input, [["birthNak", "birth_nak"]]), opts);
   }
 
-  /** Auspicious wedding (vivah) muhurta windows in a date range. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  /** Score a proposed moment for the Upanayan (sacred thread) ceremony (20 credits): tithi, weekday, nakshatra, the Sun's course, part of the day, Jupiter and Venus set, Rahu Kaal, Yamaganda, Durmuhurta, Bhadra and adhika masa. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibitions for this purpose are GuruShukraAsta, AdhikaMasa, Ayana (Dakshinayana) and Bhadra. result.notes holds informational sentences (age by tradition, festival days) that never change the score. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  upanayan<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/muhurta/upanayan", q.applyExtras(q.qMoment(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
+  /** Score a proposed moment for buying a vehicle or its first use (20 credits): tithi, weekday, nakshatra, Rahu Kaal, Yamaganda, Durmuhurta and Bhadra. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibition for this purpose is Bhadra. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  vahan<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/muhurta/vahan", q.applyExtras(q.qMoment(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
+  /** Score a proposed moment for Vidyarambh (a child's first letters) (20 credits): tithi, weekday, nakshatra, the Sun's course, Rahu Kaal, Yamaganda, Durmuhurta, Bhadra and adhika masa. result has score (0-100), grade, is_acceptable, prohibited_by, factors and warnings; prohibited_by lists the classical prohibitions that apply (English factor ids), and whenever it is not empty grade is `inauspicious` and is_acceptable is false. The prohibitions for this purpose are AdhikaMasa and Bhadra. result.notes holds informational sentences (age by tradition, festival days) that never change the score. With birthDate (YYYY-MM-DD) a note gives the child's running year. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  vidyarambh<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { birthDate?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/muhurta/vidyarambh", q.applyExtras(q.qMoment(input), input, [["birthDate", "birth_date"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
+  /** Auspicious wedding (vivah) muhurta windows in a date range. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
   vivah<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/muhurta/vivah", q.applyExtras(q.qMoment(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
-  /** Find auspicious Vyapar (business/trade) muhurta windows — suitable for starting a business, signing contracts, launching a product, or opening a shop. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  /** Find auspicious Vyapar (business/trade) muhurta windows — suitable for starting a business, signing contracts, launching a product, or opening a shop. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
   vyapar<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/muhurta/vyapar", q.applyExtras(q.qMoment(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
-  /** Find auspicious Yatra (travel/journey) muhurta windows — avoids Disha Shool (directional inauspiciousness), Rahu Kaal, Nak Shool, and favours Pushya/Hasta/Ashwini/Anuradha nakshatras for journeys. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
-  yatra<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
-    return this._c.request<T>("/v1/muhurta/yatra", q.applyExtras(q.qMoment(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
+  /** Find auspicious Yatra (travel/journey) muhurta windows — avoids Disha Shool (directional inauspiciousness), Rahu Kaal, Nak Shool, and favours Pushya/Hasta/Ashwini/Anuradha nakshatras for journeys. `direction` (N, NE, E, SE, S, SW, W, NW; full names such as north are also accepted) is the direction of travel: when it is sent the weekday's Disha Shool is checked; without it there is no direction check. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`. */
+  yatra<T = unknown>(input: Types.MomentInput & Types.VedicMomentSettings & { direction?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/muhurta/yatra", q.applyExtras(q.qMoment(input), input, [["direction", "direction"], ["lang", "lang"], ["lang", "locale"]]), opts);
   }
 }

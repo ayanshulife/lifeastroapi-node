@@ -9,6 +9,16 @@ import type { RequestOptions } from "../http.js";
 export class Dasha {
   constructor(private readonly _c: ClientCore) {}
 
+  /** Full Ashtottari dasha tree (10 credits): the 108-year cycle of 8 lords from the Moon's nakshatra at birth, with balance at birth and applicability (the Rahu and paksha conditions, information only). depth: 1 mahadashas (default), 2 with antardashas, 3 with pratyantardashas. scheme: 28 (default, with Abhijit) or 27. antarStart: `maha_lord` (default) or `next_lord`. */
+  ashtottari<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { depth?: number; scheme?: number; antarStart?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/dasha/ashtottari", q.applyExtras(q.qBirth(input), input, [["depth", "depth"], ["scheme", "scheme"], ["antarStart", "antar_start"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
+  /** Ashtottari mahadasha and antardasha running at `at` (UTC, RFC 3339 or YYYY-MM-DD; now when left out) (10 credits). Same scheme and antarStart options as dasha.ashtottari; a moment outside the chart's 108 years is a 400 invalid_param. */
+  ashtottariCurrent<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { at?: string; scheme?: number; antarStart?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/dasha/ashtottari/current", q.applyExtras(q.qBirth(input), input, [["at", "at"], ["scheme", "scheme"], ["antarStart", "antar_start"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
   /** Full Char Dasha (Jaimini sign-based dasha) schedule — every mahadasha sign period with start/end dates. */
   char<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/dasha/char", q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);

@@ -15,7 +15,7 @@ import type { QueryParams } from "./types.js";
 import { Resources } from "./resources/index.js";
 
 /** SDK version, surfaced in the User-Agent header. */
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 
 const DEFAULT_BASE_URL = "https://api.lifeastroapi.com";
 

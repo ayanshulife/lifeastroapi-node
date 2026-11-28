@@ -5,7 +5,7 @@ Official **Node.js / TypeScript SDK** for [LifeAstroAPI](https://lifeastroapi.co
 kundli, muhurat and Western charts, with location-aware calculations and pay-per-call billing.
 Free tier: 1,500 credits a month, no card — [get a key](https://lifeastroapi.com/signup/).
 
-- ✅ **All 322 endpoints**, fully typed, across 23 namespaces — panchang, charts, dashas,
+- ✅ **All 333 endpoints**, fully typed, across 23 namespaces — panchang, charts, dashas,
   matchmaking, transits, horoscopes, numerology, tarot, muhurta, reports, narratives,
   and a complete Western (tropical) module.
 - ✅ **Zero runtime dependencies** — uses the platform `fetch` (Node 18+, Bun, Deno,
@@ -119,7 +119,7 @@ exact wire parameters the API expects (`birth.lat`, `boy.date`, `start_date`, �
 | **Two-person** | `western.synastry.*`, `western.composite.*` | `{ personA: Birth, personB: Birth }` |
 | **Rashi** | `horoscope.*` | `{ rashi: "aries", date?, lang? }` |
 | **Date range** | `eclipses.*`, `western.ingresses` | `{ startDate, endDate }` |
-| **Muhurta (search)** | `muhurta.bestTime` | `{ lat, lon, tz, startDate, endDate, purpose?, topN?, birthDate? }` |
+| **Muhurta (search)** | `muhurta.bestTime` | `{ lat, lon, tz, startDate, endDate, purpose?, topN?, birthDate?, direction? }` |
 | **Natal + window** | `transit.sadeSatiWindows`, `transit.windows` (`birth` optional) | `{ birth: Birth, from?, tz? }` |
 | **Natal + transit** | `transit.tarabala`, `transit.vedha`, `transit.smallPanoti`, `ashtakavarga.kaksha`, `ashtakavarga.transitScore`, `western.transits.toNatal`, `narrative.transitPhal`, `narrative.dashaPhal`, `narrative.transitDouble`, `narrative.sadeSatiStatus` / `Phase` / `History` | `{ birth: Birth, date, time, tz }` |
 
@@ -198,7 +198,10 @@ const chart = await client.chart.planets({
 - **English only:** `western.*`, `tarot.*`, `geo.*` and `meta.*`. The
   `western.narrative.*` methods take `lang` for `en`, `hi` and `mr`.
 - **Stable keys under a language.** Muhurta `factors[]` items carry an English `id`
-  (`Tithi`, `RahuKaal`, …) next to the localized `name`, so match on `id`.
+  (`Tithi`, `RahuKaal`, …) next to the localized `name`, so match on `id`. Muhurta
+  `result.prohibited_by` lists the classical prohibitions that apply as English ids
+  (`Bhadra`, `GuruShukraAsta`, `AdhikaMasa`, …); when it is not empty, `grade` is
+  `inauspicious` and `is_acceptable` is false.
   `panchang.panchaka` returns `avoidance` (ids, comma-separated) and `avoidance_text`
   (the same list as reader text in `lang`).
 
@@ -209,13 +212,13 @@ const chart = await client.chart.planets({
 | Namespace | What it covers |
 |-----------|----------------|
 | `panchang` | tithi, nakshatra, yoga, karana, vara, sunrise/sunset, rahu-kaal, choghadiya, hora, muhurtas, monthly calendar, composite `basic`/`advanced` |
-| `chart` | planets, ascendant, houses, divisional (D1–D60), dignity, aspects, shadbala, ashtakvarga, avakhada, KP (sub lords, ruling planets, significators, 4-step chain), astro-details; data bundles `kundliFacts`, `yogas`, `doshas`, birth-time `sensitivity` |
-| `dasha` | full + current Vimshottari (5-level drill-down) and Yogini |
+| `chart` | planets, ascendant, houses, divisional (D1–D60), dignity, aspects, shadbala, ashtakvarga, avakhada, KP (sub lords, ruling planets, significators, 4-step chain), astro-details; Jaimini `arudhaPadas`, `upapada`, `argala`; data bundles `kundliFacts`, `yogas`, `doshas`, birth-time `sensitivity` |
+| `dasha` | full + current Vimshottari (5-level drill-down), Yogini, Char and Ashtottari (`ashtottari`, `ashtottariCurrent`) |
 | `milan` | Ashtakoota (total / full / per-koota), mangal/nadi/shani dosha, navamsa & dasha compatibility (`dashaSync` with an aligned MD/AD `timeline` and `marriageWindows`), chart `overlay`, one-call `summary` |
 | `transit` | positions, sade-sati, ashtakavarga, tarabala, vedha, double-transit, small-panoti; dated `sadeSatiWindows` and per-planet sign `windows` |
 | `horoscope` | daily / weekly / monthly by rashi |
 | `numerology` | driver, conductor, soul, personality, destiny, full, advanced, challenges, personalPeriods |
-| `muhurta` | vivah, naamkaran, griha-pravesh, vyapar, yatra, best-time, … |
+| `muhurta` | score a moment: vivah, naamkaran, griha-pravesh, vyapar, yatra, vahan, bhoomi-pujan, upanayan, annaprashan, vidyarambh, karnavedha; best-time windows in a date range; tara/chandra bala, … |
 | `varshaphal` | annual chart, lord, muntha, mudda-dasha, harsha-bala, tajika yogas |
 | `prashna` | horary answer, chart, arudha, significators, KP horary (1–249) |
 | `eclipses` | solar / lunar / all (date range, optional visibility) |

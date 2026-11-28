@@ -875,6 +875,125 @@ describe("optional calculation settings the API reads", () => {
   });
 });
 
+describe("Ashtottari, Jaimini and muhurta rites endpoints (1.1.0)", () => {
+  const PLACE = { lat: 19.076, lon: 72.8777, tz: "Asia/Kolkata" };
+  async function query(call: (c: LifeAstro) => Promise<unknown>) {
+    const { fetch, calls } = mockFetch(() => ({ body: {} }));
+    await call(makeClient(fetch));
+    const url = new URL(calls[0]!.url);
+    return { path: url.pathname, q: url.searchParams };
+  }
+  function expectBirth(q: URLSearchParams) {
+    expect(q.get("date")).toBe("1990-01-15");
+    expect(q.get("time")).toBe("10:30");
+    expect(q.get("tz")).toBe("Asia/Kolkata");
+    expect(q.get("lat")).toBe("19.076");
+    expect(q.get("lon")).toBe("72.8777");
+    expect(q.get("birth.date")).toBeNull();
+  }
+
+  it("dasha.ashtottari sends depth, scheme and antar_start", async () => {
+    const { path, q } = await query((c) => c.dasha.ashtottari({ ...BIRTH, depth: 2, scheme: 27, antarStart: "next_lord", lang: "hi" }));
+    expect(path).toBe("/v1/dasha/ashtottari");
+    expectBirth(q);
+    expect(q.get("depth")).toBe("2");
+    expect(q.get("scheme")).toBe("27");
+    expect(q.get("antar_start")).toBe("next_lord");
+    expect(q.get("lang")).toBe("hi");
+    expect(q.get("locale")).toBe("hi");
+  });
+
+  it("dasha.ashtottariCurrent sends at, scheme and antar_start", async () => {
+    const { path, q } = await query((c) => c.dasha.ashtottariCurrent({ ...BIRTH, at: "2027-01-15T00:00:00Z", scheme: 28, antarStart: "maha_lord" }));
+    expect(path).toBe("/v1/dasha/ashtottari/current");
+    expectBirth(q);
+    expect(q.get("at")).toBe("2027-01-15T00:00:00Z");
+    expect(q.get("scheme")).toBe("28");
+    expect(q.get("antar_start")).toBe("maha_lord");
+  });
+
+  it("chart.arudhaPadas / upapada send exception, scorpio_lord and aquarius_lord", async () => {
+    for (const [path, call] of [
+      ["/v1/chart/arudha-padas", (c: LifeAstro) => c.chart.arudhaPadas({ ...BIRTH, exception: "none", scorpioLord: "ketu", aquariusLord: "rahu" })],
+      ["/v1/chart/upapada", (c: LifeAstro) => c.chart.upapada({ ...BIRTH, exception: "none", scorpioLord: "ketu", aquariusLord: "rahu" })],
+    ] as const) {
+      const r = await query(call);
+      expect(r.path).toBe(path);
+      expectBirth(r.q);
+      expect(r.q.get("exception")).toBe("none");
+      expect(r.q.get("scorpio_lord")).toBe("ketu");
+      expect(r.q.get("aquarius_lord")).toBe("rahu");
+    }
+  });
+
+  it("chart.argala sends house, include_eighth, node_reversal and vipareeta_min_malefics", async () => {
+    let r = await query((c) => c.chart.argala({ ...BIRTH, house: 7, includeEighth: true, nodeReversal: "rahu_ketu", vipareetaMinMalefics: 2 }));
+    expect(r.path).toBe("/v1/chart/argala");
+    expectBirth(r.q);
+    expect(r.q.get("house")).toBe("7");
+    expect(r.q.get("include_eighth")).toBe("true");
+    expect(r.q.get("node_reversal")).toBe("rahu_ketu");
+    expect(r.q.get("vipareeta_min_malefics")).toBe("2");
+    r = await query((c) => c.chart.argala(BIRTH));
+    expect(r.q.get("house")).toBeNull();
+    expect(r.q.get("include_eighth")).toBeNull();
+  });
+
+  it("muhurta.vahan / bhoomiPujan / upanayan score one moment", async () => {
+    for (const [path, call] of [
+      ["/v1/muhurta/vahan", (c: LifeAstro) => c.muhurta.vahan({ ...PLACE, date: "2027-01-18", time: "10:30" })],
+      ["/v1/muhurta/bhoomi-pujan", (c: LifeAstro) => c.muhurta.bhoomiPujan({ ...PLACE, date: "2027-01-18", time: "10:30" })],
+      ["/v1/muhurta/upanayan", (c: LifeAstro) => c.muhurta.upanayan({ ...PLACE, date: "2027-01-18", time: "10:30", lang: "mr" })],
+    ] as const) {
+      const r = await query(call);
+      expect(r.path).toBe(path);
+      expect(r.q.get("date")).toBe("2027-01-18");
+      expect(r.q.get("time")).toBe("10:30");
+      expect(r.q.get("lat")).toBe("19.076");
+      expect(r.q.get("tz")).toBe("Asia/Kolkata");
+      expect(r.q.get("start_date")).toBeNull();
+    }
+  });
+
+  it("muhurta.annaprashan / vidyarambh / karnavedha send birth_date (and sex)", async () => {
+    let r = await query((c) => c.muhurta.annaprashan({ ...PLACE, date: "2027-01-18", time: "10:30", birthDate: "2026-07-01", sex: "female" }));
+    expect(r.path).toBe("/v1/muhurta/annaprashan");
+    expect(r.q.get("birth_date")).toBe("2026-07-01");
+    expect(r.q.get("sex")).toBe("female");
+    r = await query((c) => c.muhurta.vidyarambh({ ...PLACE, date: "2027-01-18", birthDate: "2022-03-10" }));
+    expect(r.path).toBe("/v1/muhurta/vidyarambh");
+    expect(r.q.get("birth_date")).toBe("2022-03-10");
+    r = await query((c) => c.muhurta.karnavedha({ ...PLACE, date: "2027-01-18", birthDate: "2026-11-01" }));
+    expect(r.path).toBe("/v1/muhurta/karnavedha");
+    expect(r.q.get("birth_date")).toBe("2026-11-01");
+    r = await query((c) => c.muhurta.annaprashan({ ...PLACE, date: "2027-01-18" }));
+    expect(r.q.get("birth_date")).toBeNull();
+    expect(r.q.get("sex")).toBeNull();
+  });
+
+  it("muhurta.bestTime sends the new purposes and direction", async () => {
+    const r = await query((c) =>
+      c.muhurta.bestTime({ ...PLACE, startDate: "2027-01-01", endDate: "2027-01-31", purpose: "yatra", direction: "NE" }),
+    );
+    expect(r.path).toBe("/v1/muhurta/best-time");
+    expect(r.q.get("purpose")).toBe("yatra");
+    expect(r.q.get("direction")).toBe("NE");
+    for (const purpose of ["vyapar", "vahan", "bhoomi_pujan"]) {
+      const s = await query((c) => c.muhurta.bestTime({ ...PLACE, startDate: "2027-01-01", endDate: "2027-01-31", purpose }));
+      expect(s.q.get("purpose")).toBe(purpose);
+      expect(s.q.get("direction")).toBeNull();
+    }
+  });
+
+  it("muhurta.yatra sends direction only when given (no East default)", async () => {
+    let r = await query((c) => c.muhurta.yatra({ ...PLACE, date: "2027-01-18", time: "07:00", direction: "W" }));
+    expect(r.path).toBe("/v1/muhurta/yatra");
+    expect(r.q.get("direction")).toBe("W");
+    r = await query((c) => c.muhurta.yatra({ ...PLACE, date: "2027-01-18", time: "07:00" }));
+    expect(r.q.get("direction")).toBeNull();
+  });
+});
+
 describe("onResponse (credits, rate limit, request id)", () => {
   const HEADERS = {
     "x-request-id": "52a520f261d3db37",

@@ -592,14 +592,14 @@
   "shape": "moment",
   "ns": "muhurta",
   "method": "vivah",
-  "desc": "Auspicious wedding (vivah) muhurta windows in a date range. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`.",
+  "desc": "Auspicious wedding (vivah) muhurta windows in a date range. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`.",
   "extras": []
  },
  {
   "path": "/v1/muhurta/naamkaran",
   "shape": "moment",
   "method": "naamkaran",
-  "desc": "Naamkaran (naming ceremony) muhurta windows. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`.",
+  "desc": "Naamkaran (naming ceremony) muhurta windows. result.prohibited_by lists the classical prohibitions that apply (English factor ids); whenever it is not empty grade is `inauspicious` and is_acceptable is false. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`.",
   "extras": [
    {
     "wire": "birth_date",
@@ -632,9 +632,14 @@
     "wire": "ayanamsa",
     "type": "string",
     "required": false
+   },
+   {
+    "wire": "direction",
+    "type": "string",
+    "required": false
    }
   ],
-  "desc": "Best-scoring muhurta windows in a date range. `purpose` is `general` (default), `vivah`, `graha_pravesh` or `naamkaran`; `topN` (1-20, default 5) sets how many windows come back; `birthDate` (YYYY-MM-DD) weights the windows by the person's tara bala and chandra bala. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
+  "desc": "Best-scoring muhurta windows in a date range. `purpose` is `general` (default), `vivah`, `graha_pravesh`, `naamkaran`, `vyapar`, `yatra`, `vahan` or `bhoomi_pujan`; each purpose uses the scorer of its own muhurta method, and moments under one of its classical prohibitions are never returned, so fewer windows (or none) can come back. `direction` (N, NE, E, SE, S, SW, W, NW) is the direction of travel, used only with purpose `yatra`. `topN` (1-20, default 5) sets how many windows come back; `birthDate` (YYYY-MM-DD) weights the windows by the person's tara bala and chandra bala. Each `factors[]` item has a stable English `id` (e.g. `Tithi`, `RahuKaal`); `name` and `value` follow `lang`."
  },
  {
   "path": "/v1/eclipses/solar",

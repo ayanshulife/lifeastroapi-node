@@ -9,6 +9,16 @@ import type { RequestOptions } from "../http.js";
 export class Chart {
   constructor(private readonly _c: ClientCore) {}
 
+  /** Argala and virodha argala on every house, or on one `house` (1-12) (10 credits): argala from the 2nd, 4th, 11th and 5th, obstructed from the 12th, 10th, 3rd and 9th, each pair with its grahas and a status (none, unobstructed, prevails, obstructed, tied), plus vipareeta argala. includeEighth adds the 8th-place argala (default false); nodeReversal: `ketu` (default), `rahu_ketu` or `none`; vipareetaMinMalefics: malefics in the 3rd needed for vipareeta argala (default 3). Display names follow `lang`; *_idx, *_id and status values stay the same in every language. */
+  argala<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { house?: number; includeEighth?: boolean; nodeReversal?: string; vipareetaMinMalefics?: number; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/chart/argala", q.applyExtras(q.qBirth(input), input, [["house", "house"], ["includeEighth", "include_eighth"], ["nodeReversal", "node_reversal"], ["vipareetaMinMalefics", "vipareeta_min_malefics"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
+  /** Arudha padas A1 to A12 with the working (10 credits): bhava sign, lord and its sign, count, exception_applied and the arudha sign and house (A1 is also AL, A12 also UL). exception: `parashari` (default) or `none`; scorpioLord: `mars` (default) or `ketu`; aquariusLord: `saturn` (default) or `rahu`. Display names follow `lang`; *_idx, *_id and status values stay the same in every language. */
+  arudhaPadas<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { exception?: string; scorpioLord?: string; aquariusLord?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/chart/arudha-padas", q.applyExtras(q.qBirth(input), input, [["exception", "exception"], ["scorpioLord", "scorpio_lord"], ["aquariusLord", "aquarius_lord"], ["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
   /** Ascendant (Lagna): sign, degree, nakshatra, pada and lord. */
   ascendant<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/chart/ascendant", q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
@@ -132,6 +142,11 @@ export class Chart {
   /** One shadbala component (sthana|dig|kala|chesta|naisargika|drik) for all planets. */
   shadbalaComponent<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { component: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>(q.buildPath("/v1/chart/shadbala/{component}", input, ["component"]), q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
+  }
+
+  /** Upapada Lagna (UL, the arudha of the 12th house) (10 credits): the A12 working, the UL sign and house, its lord with sign, house and place from the UL, occupants, graha drishti and rashi drishti on it. Facts only, no judgement. Same options as chart.arudhaPadas. Display names follow `lang`; *_idx, *_id and status values stay the same in every language. */
+  upapada<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { exception?: string; scorpioLord?: string; aquariusLord?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/chart/upapada", q.applyExtras(q.qBirth(input), input, [["exception", "exception"], ["scorpioLord", "scorpio_lord"], ["aquariusLord", "aquarius_lord"], ["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
   /** Yogas present in a birth chart as data (20 credits), from the same detectors as narrative.yogas: id, kind, category, present, planets, houses, strength, cancelled + cancel_reasons, variant, axes, sub_ids, source, details. Includes neecha_bhanga.<planet> and raja_yoga.kendra_trikona. all=true also lists every absent catalogue id with present:false. Ids only, no text: planets sun..ketu, sign_index 0-based (Aries=0), house 1-based whole-sign from the lagna, nakshatra index 0-based (Ashwini=0). */
