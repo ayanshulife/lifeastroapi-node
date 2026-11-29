@@ -18,7 +18,25 @@ export interface ChartPlanet {
   label: string; // e.g. "Su", "सू", "Ra"
   house: number; // 1..12
   retro?: boolean;
+  combust?: boolean;
+  vargottama?: boolean;
+  /** Dignity code from the API: exalted / debilitated / own_sign / ... */
+  dignity?: string;
   color?: string; // optional per-planet color
+}
+
+/**
+ * Chart symbols after a planet label: * retrograde, ^ combust,
+ * □ vargottama, ↑ exalted, ↓ debilitated.
+ */
+export function chartSymbols(p: ChartPlanet): string {
+  let s = "";
+  if (p.retro) s += "*";
+  if (p.combust) s += "^";
+  if (p.vargottama) s += "□";
+  if (p.dignity === "exalted") s += "↑";
+  else if (p.dignity === "debilitated") s += "↓";
+  return s;
 }
 
 export interface NorthChartOptions {
@@ -157,7 +175,11 @@ export function northIndianChartSvg(opts: NorthChartOptions): string {
       next = end;
       if (row.length === 0) return;
       const text = row
-        .map((p) => `<tspan fill="${p.color ?? "#1a2a6c"}">${esc(p.label)}</tspan>`)
+        .map((p) => {
+          const sym = chartSymbols(p);
+          const symSvg = sym ? `<tspan font-size="125%">${esc(sym)}</tspan>` : "";
+          return `<tspan fill="${p.color ?? "#1a2a6c"}">${esc(p.label)}${symSvg}</tspan>`;
+        })
         .join('<tspan> </tspan>');
       planetsSvg += `<text x="${svgNumber(cx + inward * dx)}" y="${svgNumber(cy + dy)}" font-size="${layout.size}" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${text}</text>`;
     });

@@ -458,7 +458,7 @@ describe("south-locale specifics", () => {
     const brihad = RENDERERS.find((r) => r.name === "kundliBrihad")!.render("bn");
     expect((brihad.match(/class="north-chart"/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(brihad).toContain(">সূ<");
-    expect(brihad).toContain(">শ<"); // Saturn (fixture planets: Sun, Moon, Mars, Saturn)
+    expect(brihad).toMatch(/>শ(<tspan font-size="125%">[*^□↑↓]+<\/tspan>)?</); // chart symbols may follow the label // Saturn (fixture planets: Sun, Moon, Mars, Saturn)
     expect(brihad).toContain("ভাগ 1:");
     expect(brihad).toContain("নবাংশ কুণ্ডলী");
     expect(brihad).not.toMatch(/জ্যোতিষী|পুরোহিত|ज्योतिषी/);
@@ -492,7 +492,7 @@ describe("south-locale specifics", () => {
     const brihad = RENDERERS.find((r) => r.name === "kundliBrihad")!.render("pa");
     expect((brihad.match(/class="north-chart"/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(brihad).toContain(">ਸੂ<");
-    expect(brihad).toContain(">ਸ਼<"); // Saturn (fixture planets: Sun, Moon, Mars, Saturn)
+    expect(brihad).toMatch(/>ਸ਼(<tspan font-size="125%">[*^□↑↓]+<\/tspan>)?</); // chart symbols may follow the label // Saturn (fixture planets: Sun, Moon, Mars, Saturn)
     expect(brihad).toContain("ਭਾਗ 1:");
     expect(brihad).toContain("ਨਵਾਂਸ਼ ਕੁੰਡਲੀ");
     const dasha = RENDERERS.find((r) => r.name === "dashaAnalysis")!.render("pa");

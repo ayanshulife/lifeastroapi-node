@@ -97,7 +97,9 @@ const PLANET_NAME_TO_EN: Record<string, string> = {
 };
 
 /** Build ChartPlanet[] from {name, house} rows, labelled for the locale. */
-function chartPlanets(rows: { name?: string; house?: number; retro?: boolean }[], locale: string): ChartPlanet[] {
+type ChartRow = { name?: string; house?: number; retro?: boolean; combust?: boolean; vargottama?: boolean; dignity?: string };
+
+function chartPlanets(rows: ChartRow[], locale: string): ChartPlanet[] {
   const labels = planetLabelsFor(locale);
   const out: ChartPlanet[] = [];
   for (const r of rows) {
@@ -106,7 +108,10 @@ function chartPlanets(rows: { name?: string; house?: number; retro?: boolean }[]
     const key = own(PLANET_LABELS_EN, raw) ? raw : own(PLANET_NAME_TO_EN, raw) ?? (southPlanetToEn(raw) || raw);
     const lbl = own(labels, key);
     if (!lbl || !r.house) continue;
-    out.push({ label: lbl, house: r.house, retro: r.retro, color: own(PLANET_COLORS, key) });
+    out.push({
+      label: lbl, house: r.house, retro: r.retro, combust: r.combust, vargottama: r.vargottama,
+      dignity: r.dignity, color: own(PLANET_COLORS, key),
+    });
   }
   return out;
 }
@@ -117,7 +122,7 @@ function chartPlanets(rows: { name?: string; house?: number; retro?: boolean }[]
  */
 export function renderNorthChart(
   lagnaSign: string | undefined,
-  rows: { name?: string; house?: number; retro?: boolean }[],
+  rows: ChartRow[],
   title: string,
   locale: string,
   accent: string,
@@ -903,4 +908,10 @@ export function brihadDeepBlocks(
     varshaphal: renderVarshaphal(label, d.varshaphal, locale),
     mudda: renderMuddaTimeline(label, d.mudda_timeline, locale),
   };
+}
+
+/** One line under a chart explaining its symbols ("" when the label is missing). */
+export function chartLegend(text: string | undefined): string {
+  if (!text) return "";
+  return `<div class="chart-legend" style="text-align:center;font-size:8.5pt;color:#5a5a5a;margin:1mm 0 2mm;">${esc(text)}</div>`;
 }

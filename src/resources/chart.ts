@@ -34,7 +34,7 @@ export class Chart {
     return this._c.request<T>(q.buildPath("/v1/chart/ashtakvarga/{planet}", input, ["planet"]), q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
-  /** Vedic graha drishti (planetary aspects) table. */
+  /** Vedic graha drishti: the houses each planet aspects, and planet_aspects with the angle and strength (virupas) of every graha's aspect on every other planet. */
   aspects<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
     return this._c.request<T>("/v1/chart/aspects", q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
@@ -64,9 +64,9 @@ export class Chart {
     return this._c.request<T>("/v1/chart/dignity", q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
-  /** Any divisional (varga) chart, e.g. D1, D9, D10, D60. */
-  divisional<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { varga: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
-    return this._c.request<T>(q.buildPath("/v1/chart/divisional/{varga}", input, ["varga"]), q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
+  /** Any divisional (varga) chart, e.g. D1, D9, D10, D60, with each planet's dignity. reference counts the houses from lagna (default), moon, sun or karakamsha (D1: Karakamsha chakra, D9: Swamsha chakra). */
+  divisional<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { varga: string; reference?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>(q.buildPath("/v1/chart/divisional/{varga}", input, ["varga"]), q.applyExtras(q.qBirth(input), input, [["reference", "reference"], ["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
   /** Doshas in a birth chart as data (20 credits): kaalsarp, mangal (from lagna, Moon and Venus with cancellation), pitra, combust, debilitation (with neecha bhanga), retrograde, gandanta, grahan, papakartari, mrityu bhaga, guru chandal, visha kanya, ganda moola. Same item fields as chart.yogas. all=true also lists absent ids. Ids only, no text: planets sun..ketu, sign_index 0-based (Aries=0), house 1-based whole-sign from the lagna, nakshatra index 0-based (Ashwini=0). */
@@ -114,9 +114,9 @@ export class Chart {
     return this._c.request<T>("/v1/chart/nakshatra", q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
-  /** Navamsa (D9) divisional chart — convenience alias for divisional('D9'). */
-  navamsa<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
-    return this._c.request<T>("/v1/chart/divisional/D9", q.applyExtras(q.qBirth(input), input, [["lang", "lang"], ["lang", "locale"]]), opts);
+  /** Navamsa (D9) divisional chart — convenience alias for divisional('D9'). reference=karakamsha gives the Swamsha chakra. */
+  navamsa<T = unknown>(input: Types.BirthInput & Types.VedicBirthSettings & { reference?: string; lang?: Types.Locale }, opts?: RequestOptions): Promise<T> {
+    return this._c.request<T>("/v1/chart/divisional/D9", q.applyExtras(q.qBirth(input), input, [["reference", "reference"], ["lang", "lang"], ["lang", "locale"]]), opts);
   }
 
   /** Detail for a single planet (sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu). */

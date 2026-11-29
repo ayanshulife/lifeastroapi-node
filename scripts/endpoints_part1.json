@@ -250,7 +250,15 @@
   "shape": "birth",
   "ns": "chart",
   "method": "navamsa",
-  "desc": "Navamsa (D9) divisional chart — convenience alias for divisional('D9')."
+  "desc": "Navamsa (D9) divisional chart — convenience alias for divisional('D9'). reference=karakamsha gives the Swamsha chakra.",
+  "extras": [
+   {
+    "name": "reference",
+    "wire": "reference",
+    "type": "string",
+    "required": false
+   }
+  ]
  },
  {
   "path": "/v1/chart/divisional/{varga}",
@@ -259,7 +267,15 @@
    "varga"
   ],
   "method": "divisional",
-  "desc": "Any divisional (varga) chart, e.g. D1, D9, D10, D60."
+  "desc": "Any divisional (varga) chart, e.g. D1, D9, D10, D60, with each planet's dignity. reference counts the houses from lagna (default), moon, sun or karakamsha (D1: Karakamsha chakra, D9: Swamsha chakra).",
+  "extras": [
+   {
+    "name": "reference",
+    "wire": "reference",
+    "type": "string",
+    "required": false
+   }
+  ]
  },
  {
   "path": "/v1/chart/houses",
@@ -274,7 +290,7 @@
  {
   "path": "/v1/chart/aspects",
   "shape": "birth",
-  "desc": "Vedic graha drishti (planetary aspects) table."
+  "desc": "Vedic graha drishti: the houses each planet aspects, and planet_aspects with the angle and strength (virupas) of every graha's aspect on every other planet."
  },
  {
   "path": "/v1/chart/shadbala",
